@@ -343,7 +343,8 @@ async function createGuests(list) {
   $('#addMsg').textContent = 'Saving…';
   try {
     const d = await api('/api/guests', { method: 'POST', body: { guests: list } });
-    $('#addMsg').textContent = `Created ${d.created.length} pass${d.created.length === 1 ? '' : 'es'}: ` + d.created.map(g => g.passId + ' ' + g.name).join(', ');
+    const c = d.created;
+    $('#addMsg').textContent = `Created ${c.length} pass${c.length === 1 ? '' : 'es'}` + (c.length ? `: ${c[0].passId} ${c[0].name}` + (c.length > 1 ? ` to ${c[c.length - 1].passId} ${c[c.length - 1].name}.` : '.') : '.');
     await loadGuests();
     return d.created;
   } catch (e) { $('#addMsg').textContent = 'Not saved: ' + e.message; return []; }
@@ -356,17 +357,44 @@ $('#addForm').addEventListener('submit', async e => {
 });
 
 function parseCsv(text) {
+  const first = text.split(/\r?\n/, 1)[0] || '';
+  const sep = first.includes('\t') ? '\t' : first.split(';').length > first.split(',').length ? ';' : ',';
   const rows = []; let row = [], cur = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
     else if (c === '"') q = true;
-    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === sep) { row.push(cur); cur = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
     else cur += c;
   }
   if (cur || row.length) { row.push(cur); rows.push(row); }
-  return rows.map(r => r.map(s => s.trim())).filter(r => r[0] && !/^name$/i.test(r[0]));
+  return rows.map(r => r.map(s => s.trim())).filter(r => r.some(Boolean));
+}
+
+// Works out which column holds the name, office and category.
+// Understands a header row (No., Name, Office/Department, Category) or, without one, a leading number column.
+const H_NAME = /^(full ?name|names?|guest|employee|employee name|pangalan)$/i;
+const H_OFFICE = /^(office|department|dept\.?|agency|unit|division|station|office\/agency)$/i;
+const H_CAT = /^(category|type|classification)$/i;
+const H_NUM = /^(no\.?|#|num(ber)?|count|seq)$/i;
+function toGuests(rows) {
+  if (!rows.length) return [];
+  let col = { name: 0, office: 1, category: 2 };
+  const head = rows[0];
+  if (head.some(c => H_NAME.test(c) || H_OFFICE.test(c) || H_CAT.test(c) || H_NUM.test(c))) {
+    const find = re => head.findIndex(c => re.test(c));
+    const nameAt = find(H_NAME);
+    const firstText = head.findIndex(c => !H_NUM.test(c) && !H_OFFICE.test(c) && !H_CAT.test(c));
+    col = { name: nameAt >= 0 ? nameAt : firstText, office: find(H_OFFICE), category: find(H_CAT) };
+    if (col.office < 0 && col.category < 0) col.office = head.findIndex((c, i) => i > col.name && !H_NUM.test(c));
+    rows = rows.slice(1);
+  } else {
+    const numeric = rows.filter(r => /^\d+\.?$/.test(r[0])).length;
+    if (numeric >= rows.length * 0.8) col = { name: 1, office: 2, category: 3 };
+  }
+  const at = (r, i) => (i >= 0 && r[i]) || '';
+  return rows.map(r => ({ name: at(r, col.name), office: at(r, col.office), category: at(r, col.category) || 'Guest' })).filter(g => g.name);
 }
 
 $('#csvFile').addEventListener('change', async e => {
@@ -374,9 +402,12 @@ $('#csvFile').addEventListener('change', async e => {
   if (f) $('#bulk').value = (await f.text()).trim();
 });
 $('#bulkBtn').addEventListener('click', async () => {
-  const rows = parseCsv($('#bulk').value);
-  if (!rows.length) { $('#addMsg').textContent = 'Nothing to add yet.'; return; }
-  const made = await createGuests(rows.map(r => ({ name: r[0], office: r[1] || '', category: r[2] || 'Guest' })));
+  const list = toGuests(parseCsv($('#bulk').value));
+  if (!list.length) { $('#addMsg').textContent = 'Nothing to add yet.'; return; }
+  if (list.length > 1000) { $('#addMsg').textContent = `That list has ${list.length} guests. Upload at most 1000 at a time.`; return; }
+  const ex = list[0];
+  if (!confirm(`Create ${list.length} passes?\n\nFirst guest:\nName: ${ex.name}\nOffice: ${ex.office || '(none)'}\nCategory: ${ex.category}`)) return;
+  const made = await createGuests(list);
   if (made.length) { $('#bulk').value = ''; $('#csvFile').value = ''; }
 });
 
@@ -479,6 +510,18 @@ function printPasses(list) {
   loadImg('img/letterhead.png').finally(() => setTimeout(() => window.print(), 150));
 }
 $('#printAll').addEventListener('click', () => printPasses(S.guests));
+$('#delSel').addEventListener('click', async () => {
+  const ids = $$('.sel:checked').map(c => c.value);
+  if (!ids.length) { $('#addMsg').textContent = 'Tick the guests to delete first.'; return; }
+  const admitted = S.guests.filter(g => ids.includes(g.passId) && g.admittedAt).length;
+  if (!confirm(`Delete ${ids.length} guest${ids.length === 1 ? '' : 's'}? Their QR codes will stop working.` + (admitted ? `\n\n${admitted} of them already entered the venue.` : ''))) return;
+  try {
+    const d = await api('/api/guests', { method: 'DELETE', body: { passIds: ids } });
+    $('#addMsg').textContent = `Deleted ${d.deleted} guest${d.deleted === 1 ? '' : 's'}.`;
+    $('#selAll').checked = false;
+    await loadGuests();
+  } catch (e) { $('#addMsg').textContent = 'Not deleted: ' + e.message; }
+});
 $('#printSel').addEventListener('click', () => { const ids = new Set($$('.sel:checked').map(c => c.value)); printPasses(S.guests.filter(g => ids.has(g.passId))); });
 
 // ---------- files ----------

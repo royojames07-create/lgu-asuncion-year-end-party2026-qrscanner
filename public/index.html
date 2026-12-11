@@ -131,7 +131,7 @@
         </form>
         <details class="bulk">
           <summary>Add many at once</summary>
-          <p class="muted">One guest per line: <code>Name, Office, Category</code>. You can also pick a .csv file.</p>
+          <p class="muted">Paste from Excel or pick a .csv file, up to 1000 guests at a time. A header row such as <code>No., Name, Office, Category</code> is recognised; without one, use <code>Name, Office, Category</code>.</p>
           <textarea id="bulk" rows="6" placeholder="Brando Agduma, Asuncion Fire Station, Partner agency head&#10;Juan Dela Cruz, Asuncion Fire Station, Partner agency personnel"></textarea>
           <div class="row">
             <input type="file" id="csvFile" accept=".csv,text/csv,text/plain">
@@ -144,6 +144,7 @@
         <div class="head-row">
           <h2>Guest list <span class="muted" id="gCount"></span></h2>
           <div class="actions">
+            <button class="btn ghost" id="delSel" type="button">Delete selected</button>
             <button class="btn ghost" id="printSel" type="button">Print selected</button>
             <button class="btn ghost" id="printAll" type="button">Print all</button>
             <button class="btn ghost" id="guestCsv" type="button">CSV</button>

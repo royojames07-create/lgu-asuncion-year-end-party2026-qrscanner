@@ -21,5 +21,11 @@ const core = require('../lib/core');
   assert.deepEqual(both.map(r => r.status).sort(), ['admitted', 'duplicate']);
   const s = await core.summary();
   assert.deepEqual([s.totalGuests, s.admitted, s.duplicates, s.invalid], [2, 2, 2, 3]);
+  // deleting a guest makes their pass read as not on the list; numbers are not reused
+  assert.equal(await core.deleteGuests([made[1].passId]), 1);
+  r = await core.scan(made[1].code, 'Main Gate');
+  assert.equal(r.reason, 'not_on_list');
+  const again = await core.addGuests([{ name: 'New Guest' }]);
+  assert.equal(again[0].passId, '0003');
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
