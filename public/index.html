@@ -5,35 +5,47 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gate pass scanner · LGU Asuncion Year-End Party 2026</title>
 <meta name="description" content="QR gate pass scanner for the LGU Asuncion Year-End Party 2026.">
-<meta name="theme-color" content="#E7221A">
+<meta name="theme-color" content="#00415A">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Lexend:wght@300..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 
-<!-- Letterhead band -->
-<header class="lh">
-  <div class="lh-stripe"></div>
-  <div class="lh-row">
-    <div class="lh-seal"><img src="img/seal.png" alt="Official seal of the Municipality of Asuncion"></div>
-    <div class="lh-text">
-      <p class="lh-small">Republic of the Philippines · Province of Davao del Norte</p>
-      <p class="lh-big">Municipality of Asuncion</p>
+<!-- Orbit motif, reused around the logo and the scanner (from the HRMO seal's ring of four) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="orbit" viewBox="-10 -10 420 420">
+    <circle cx="200" cy="200" r="196" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>
+    <circle cx="200" cy="200" r="150" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round" opacity=".6"/>
+    <circle cx="200" cy="4" r="7" fill="currentColor"/><circle cx="396" cy="200" r="7" fill="currentColor"/>
+    <circle cx="200" cy="396" r="7" fill="currentColor"/><circle cx="4" cy="200" r="7" fill="currentColor"/>
+    <circle cx="306" cy="94" r="3.5" fill="currentColor" opacity=".7"/><circle cx="94" cy="306" r="3.5" fill="currentColor" opacity=".7"/>
+  </symbol>
+</svg>
+
+<header class="mast">
+  <div class="wrap mast-row">
+    <div class="brand">
+      <span class="disc"><img src="img/hrmo-logo.png" alt="Human Resource Management Office, Municipality of Asuncion"></span>
+      <div class="brand-text">
+        <p class="kicker">HRMO · Municipality of Asuncion</p>
+        <p class="title">Year-End Party 2026</p>
+      </div>
     </div>
+    <p class="event"><b>Fri, Dec 18 · 5:00 PM</b><span>Asuncion Cultural and Sports Center</span></p>
   </div>
-  <div class="lh-banner"><span>Year-End Party 2026 · Gate Pass Scanner</span></div>
-  <div class="lh-stripe thin"></div>
 </header>
 
 <!-- Sign in -->
 <section id="login" class="wrap login" hidden>
   <form id="loginForm" class="card login-card">
-    <img src="img/seal.png" alt="" class="login-seal">
+    <div class="login-mark"><svg class="orb"><use href="#orbit"/></svg><span class="disc big"><img src="img/hrmo-logo.png" alt=""></span></div>
+    <p class="chip-label">Gate pass</p>
     <h1>Gate sign-in</h1>
     <p class="muted">Friday, December 18, 2026 · 5:00 PM · Asuncion Cultural and Sports Center</p>
     <label for="gateName">Gate or station name</label>
@@ -41,32 +53,37 @@
     <label for="pin">Admin PIN <span class="muted">(MHRMO only, leave blank at the gate)</span></label>
     <input id="pin" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="Optional">
     <p id="loginErr" class="err" hidden></p>
-    <button class="btn red big" type="submit">Start scanning</button>
+    <button class="btn primary big" type="submit">Start scanning</button>
   </form>
 </section>
 
 <!-- App -->
 <main id="app" hidden>
-  <nav class="tabs wrap" role="tablist">
-    <button role="tab" data-tab="scan" aria-selected="true">Scan</button>
-    <button role="tab" data-tab="log">Gate log</button>
-    <button role="tab" data-tab="guests" id="tabGuests" hidden>Guests &amp; passes</button>
-    <span class="who"><b id="whoGate"></b> <button class="link" id="signOut" type="button">Sign out</button></span>
-  </nav>
+  <div class="wrap navrow">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="scan" aria-selected="true">Scan</button>
+      <button role="tab" data-tab="log">Gate log</button>
+      <button role="tab" data-tab="guests" id="tabGuests" hidden>Guests &amp; passes</button>
+    </nav>
+    <span class="who"><span class="dot"></span><b id="whoGate"></b><button class="link" id="signOut" type="button">Sign out</button></span>
+  </div>
 
   <!-- Scan -->
   <section id="tab-scan" class="wrap tab scan">
     <div class="viewer">
-      <div class="medal">
-        <video id="video" playsinline muted></video>
-        <div class="aim"><i></i><i></i><i></i><i></i></div>
-        <div id="camMsg" class="cam-msg">
-          <img src="img/seal.png" alt="">
-          <p>Tap <b>Start camera</b> and point it at a gate pass QR code.</p>
+      <div class="stage">
+        <svg class="orb"><use href="#orbit"/></svg>
+        <div class="vf">
+          <video id="video" playsinline muted></video>
+          <div class="aim"><i></i><i></i><i></i><i></i></div>
+          <div id="camMsg" class="cam-msg">
+            <span class="disc"><img src="img/hrmo-logo.png" alt=""></span>
+            <p>Tap <b>Start camera</b>, then hold the gate pass QR code inside the square.</p>
+          </div>
         </div>
       </div>
       <div class="cam-ctrl">
-        <button class="btn red" id="camBtn" type="button">Start camera</button>
+        <button class="btn primary" id="camBtn" type="button">Start camera</button>
         <button class="btn ghost" id="flipBtn" type="button" hidden>Switch camera</button>
         <button class="btn ghost" id="torchBtn" type="button" hidden>Flashlight</button>
       </div>
@@ -74,7 +91,7 @@
         <label for="manual">Handheld scanner or typed code</label>
         <div class="row">
           <input id="manual" autocomplete="off" placeholder="ASN26-0001-XXXXXXXXXX" spellcheck="false">
-          <button class="btn dark" type="submit">Check</button>
+          <button class="btn sky" type="submit">Check</button>
         </div>
       </form>
     </div>
@@ -127,7 +144,7 @@
             <option>LGU employee</option>
             <option>Guest</option>
           </select>
-          <button class="btn red" type="submit">Create pass</button>
+          <button class="btn primary" type="submit">Create pass</button>
         </form>
         <details class="bulk">
           <summary>Add many at once</summary>
@@ -135,7 +152,7 @@
           <textarea id="bulk" rows="6" placeholder="Brando Agduma, Asuncion Fire Station, Partner agency head&#10;Juan Dela Cruz, Asuncion Fire Station, Partner agency personnel"></textarea>
           <div class="row">
             <input type="file" id="csvFile" accept=".csv,text/csv,text/plain">
-            <button class="btn dark" id="bulkBtn" type="button">Create passes</button>
+            <button class="btn sky" id="bulkBtn" type="button">Create passes</button>
           </div>
         </details>
         <p id="addMsg" class="muted"></p>
@@ -166,7 +183,7 @@
 <!-- Result overlay -->
 <div id="result" class="result" hidden role="alertdialog" aria-live="assertive">
   <div class="r-card">
-    <div class="r-top"><img src="img/seal.png" alt=""><span id="rKicker"></span></div>
+    <div class="r-top"><span class="disc"><img src="img/hrmo-logo.png" alt=""></span><span id="rKicker"></span></div>
     <h1 id="rTitle"></h1>
     <p id="rName" class="r-name"></p>
     <p id="rOffice" class="r-office"></p>
@@ -179,9 +196,9 @@
 <!-- Pass preview dialog -->
 <div id="passDlg" class="dlg" hidden>
   <div class="dlg-box">
-    <canvas id="passCanvas" width="1080" height="1500"></canvas>
+    <canvas id="passCanvas" width="1080" height="1680"></canvas>
     <div class="row">
-      <button class="btn red" id="passSave" type="button">Save image</button>
+      <button class="btn primary" id="passSave" type="button">Save image</button>
       <button class="btn ghost" id="passClose" type="button">Close</button>
     </div>
   </div>
@@ -190,11 +207,12 @@
 <!-- Print sheet (only visible when printing) -->
 <div id="printArea" class="print-area"></div>
 
-<footer class="lf">
-  <div class="wrap lf-row">
-    <span>Purok 4, Nat'l Highway, Cambanogoy, Asuncion, Davao del Norte</span>
-    <span>lguasuncionweb@gmail.com</span>
-    <span>Tel. 807-2675</span>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <span class="foot-brand">Human Resource Management Office · LGU Asuncion, Davao del Norte</span>
+    <span>Facebook: HRMDO LGU-Asuncion</span>
+    <span>0912-479-6447</span>
+    <span>hrmolguasuncion@gmail.com</span>
   </div>
 </footer>
 

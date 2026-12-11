@@ -79,5 +79,5 @@ api/log.js       GET   totals and recent scans
 api/session.js   GET   open a gate session (admin PIN optional)
 lib/core.js      signing, duplicate detection, summaries
 lib/db.js        Neon Postgres access and table setup
-public/          scanner app (seal, letterhead, QR libraries are bundled)
+public/          scanner app (HRMO logo and QR libraries are bundled)
 ```

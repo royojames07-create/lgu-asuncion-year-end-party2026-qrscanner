@@ -1,9 +1,20 @@
 {
-  "name": "LGU Asuncion YEP 2026 Gate Pass Scanner",
+  "name": "LGU Asuncion Year-End Party 2026 Gate Pass",
   "short_name": "YEP Gate Pass",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#E7221A",
-  "icons": [{ "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+  "background_color": "#022c3d",
+  "theme_color": "#00415A",
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
