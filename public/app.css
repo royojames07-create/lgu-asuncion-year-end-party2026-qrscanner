@@ -180,6 +180,10 @@ label{font-weight:500;font-size:14px;display:block;margin:16px 0 6px;color:var(-
 .result.duplicate .r-btn{background:#1d1300;color:#fff}
 .r-timer{height:5px;background:rgba(255,255,255,.25);border-radius:9px;margin:18px auto 0;width:220px;overflow:hidden}
 .r-timer i{display:block;height:100%;background:#fff;width:100%}
+.r-speed{margin-top:10px;font-size:13px;opacity:.75}
+.srv{font-size:13px;margin-top:14px}
+.stage.checking .vf{box-shadow:0 0 0 4px var(--sky),0 0 40px rgba(91,194,249,.55)}
+.stage.checking .aim i{border-color:#fff}
 .result.duplicate .r-timer,.result.invalid .r-timer,.result.error .r-timer{visibility:hidden}
 
 /* pass dialog */

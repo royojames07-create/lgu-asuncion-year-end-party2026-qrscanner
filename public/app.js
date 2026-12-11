@@ -105,7 +105,7 @@ async function startCam() {
     return;
   }
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
   } catch (e) {
     camMsg(e.name === 'NotAllowedError' ? 'Camera permission was refused. Allow camera access in the browser settings, then try again.' : 'Could not open the camera (' + e.name + ').');
     return;
@@ -117,6 +117,10 @@ async function startCam() {
   $('#camBtn').textContent = 'Stop camera';
   $('#flipBtn').hidden = false;
   const track = stream.getVideoTracks()[0];
+  try {
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    if (caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+  } catch {}
   $('#torchBtn').hidden = !(track.getCapabilities && track.getCapabilities().torch);
   loop();
 }
@@ -142,10 +146,22 @@ $('#torchBtn').addEventListener('click', async () => {
   try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch { torchOn = false; }
 });
 
-let lastTick = 0;
+// Decode loop. Native BarcodeDetector (Android Chrome) runs on every frame.
+// jsQR (iPhone and others) reads a small crop of the square instead of the whole frame, which is several times faster;
+// it alternates a tight crop (codes held farther away) with a wider one (codes held close).
+let lastTick = 0, flip = false;
+function grab() {
+  const vw = video.videoWidth, vh = video.videoHeight, side = Math.min(vw, vh);
+  const crop = side * (flip ? 0.62 : 0.92), out = flip ? 360 : 440;
+  flip = !flip;
+  work.width = out; work.height = out;
+  wctx.drawImage(video, (vw - crop) / 2, (vh - crop) / 2, crop, crop, 0, 0, out, out);
+  return wctx.getImageData(0, 0, out, out);
+}
 async function loop(ts = 0) {
   raf = requestAnimationFrame(loop);
-  if (busy || !stream || video.readyState < 2 || ts - lastTick < 120) return;
+  if (busy || checking || !stream || video.readyState < 2 || !$('#result').hidden) return;
+  if (!detector && ts - lastTick < 30) return;
   lastTick = ts;
   busy = true;
   try {
@@ -154,14 +170,10 @@ async function loop(ts = 0) {
       const codes = await detector.detect(video);
       text = codes[0]?.rawValue || '';
     } else if (window.jsQR) {
-      const vw = video.videoWidth, vh = video.videoHeight;
-      const side = Math.min(vw, vh), scale = Math.min(1, 720 / side);
-      work.width = Math.round(side * scale); work.height = work.width;
-      wctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, work.width, work.height);
-      const img = wctx.getImageData(0, 0, work.width, work.height);
+      const img = grab();
       text = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data || '';
     }
-    if (text && !(text === lastCode && Date.now() - lastAt < 4000)) {
+    if (text && !(text === lastCode && Date.now() - lastAt < 2500)) {
       lastCode = text; lastAt = Date.now();
       await check(text);
     }
@@ -179,19 +191,30 @@ $('#manualForm').addEventListener('submit', async e => {
 });
 
 // ---------- verify with server ----------
-let checking = false;
+let checking = false, logSoon = 0;
 async function check(code) {
   if (checking || !$('#result').hidden) return;
   checking = true;
+  $('.stage').classList.add('checking');          // instant feedback while the server answers
+  try { navigator.vibrate?.(25); } catch {}
+  const t0 = performance.now();
   try {
     const r = await api('/api/scan', { method: 'POST', body: { code, gate: S.gate } });
+    r.ms = Math.round(performance.now() - t0);
     showResult(r);
     remember(r, code);
-    refreshLog();
+    bumpTally(r.status);
+    clearTimeout(logSoon); logSoon = setTimeout(refreshLog, 2000); // refresh totals after the rush, not on every scan
   } catch (e) {
     showResult({ status: 'error', message: e.message });
   }
+  $('.stage').classList.remove('checking');
   checking = false;
+}
+function bumpTally(status) {
+  const inc = id => { const el = $(id); el.textContent = String((Number(el.textContent) || 0) + 1); };
+  if (status === 'admitted') inc('#tAdm');
+  if (status === 'duplicate') inc('#tDup');
 }
 
 const REASONS = {
@@ -235,18 +258,20 @@ function showResult(r) {
     set('#rDetail', 'The scan could not be checked against the guest list (' + (r.message || 'network error') + '). Check the internet connection and scan again.');
     beep('bad');
   }
+  $('#rSpeed').textContent = r.ms ? `Checked in ${(r.ms / 1000).toFixed(2)} s` : '';
   box.hidden = false;
   $('#rClose').focus();
   clearTimeout(rTimer);
   const bar = $('#rTimer');
   bar.style.transition = 'none'; bar.style.width = '100%';
   if (r.status === 'admitted') {
-    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
-    rTimer = setTimeout(closeResult, 3500);
+    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 1.8s linear'; bar.style.width = '0%'; }));
+    rTimer = setTimeout(closeResult, 1800);
   }
 }
 function closeResult() { clearTimeout(rTimer); $('#result').hidden = true; lastAt = Date.now(); }
 $('#rClose').addEventListener('click', closeResult);
+$('#result').addEventListener('click', e => { if ($('#result').classList.contains('admitted') && e.target !== $('#rClose')) closeResult(); });
 document.addEventListener('keydown', e => { if (!$('#result').hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); closeResult(); $('#manual').focus(); } });
 
 function remember(r, code) {
@@ -300,6 +325,7 @@ async function refreshLog() {
     $('#meter').style.width = d.totalGuests ? Math.min(100, d.admitted / d.totalGuests * 100) + '%' : '0';
     $('#sAdm').textContent = d.admitted; $('#sLeft').textContent = Math.max(0, d.totalGuests - d.admitted);
     $('#sDup').textContent = d.duplicates; $('#sInv').textContent = d.invalid;
+    if (d.server) $('#srvInfo').textContent = `Server: ${d.server.region} · Database: ${d.server.db}`;
     $('#logStamp').textContent = 'Updated ' + new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     const cls = { ADMITTED: 'admitted', 'ALREADY SCANNED': 'duplicate', INVALID: 'invalid' };
     $('#logBody').innerHTML = d.recent.length ? d.recent.map(r => `<tr>

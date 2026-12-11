@@ -46,6 +46,13 @@ To view the data directly, open the Neon console's **Tables** view, or run SQL t
 SELECT at AT TIME ZONE 'Asia/Manila' AS time, pass_id, name, gate, result FROM scans ORDER BY id DESC;
 ```
 
+### Speed
+
+`vercel.json` runs the server functions in Singapore (`sin1`), the Vercel region closest to Davao.
+Keep the Neon database in Singapore too (`aws-ap-southeast-1`). The **Gate log** page shows both locations at the bottom,
+for example *Server: sin1 · Database: ap-southeast-1*, and every scan result shows how long the check took.
+If the database is in another region, create a new Neon database in Singapore before the event and import the guest list again.
+
 ## 4. On the event day
 
 1. Each marshal opens the site on a phone, enters the gate name (*Main Gate*, *VIP Gate* and so on), leaves the PIN blank, then taps **Start camera**.
