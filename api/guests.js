@@ -1,7 +1,7 @@
 const { listGuests, addGuests, summary, pinOk, send, readBody, handler } = require('../lib/core');
 
 module.exports = handler(async (req, res) => {
-  if (!pinOk(req, 'admin')) return send(res, 401, { error: 'bad_pin' });
+  if (!pinOk(req)) return send(res, 401, { error: 'bad_pin' });
 
   if (req.method === 'GET') {
     const [guests, s] = await Promise.all([listGuests(true), summary()]);

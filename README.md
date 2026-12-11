@@ -35,8 +35,7 @@ In **Project → Settings → Environment Variables**, add the following (see `.
 |---|---|
 | `DATABASE_URL` | added by the Neon integration in step 2 |
 | `PASS_SECRET` | a long random string. **Do not change it after passes are sent**, or every pass becomes invalid. |
-| `GATE_PIN` | PIN for gate marshals (scan and log only) |
-| `ADMIN_PIN` | PIN for MHRMO and admins (adds the Guests & passes tab) |
+| `ADMIN_PIN` | PIN for MHRMO and admins. It unlocks the Guests & passes tab. Gate marshals need no PIN. |
 
 Then open the latest deployment and click **Redeploy**, because new variables only reach deployments made after they are saved.
 The site must open over **https** (Vercel does this by default) for phone cameras to work.
@@ -49,7 +48,8 @@ SELECT at AT TIME ZONE 'Asia/Manila' AS time, pass_id, name, gate, result FROM s
 
 ## 4. On the event day
 
-1. Each marshal opens the site on a phone, enters the gate name (*Main Gate*, *VIP Gate* and so on) and the gate PIN, then taps **Start camera**.
+1. Each marshal opens the site on a phone, enters the gate name (*Main Gate*, *VIP Gate* and so on), leaves the PIN blank, then taps **Start camera**.
+   Anyone with the link can open the scanner and the gate log, so share the link only with the marshals.
 2. A handheld scanner works as a keyboard: click into the *Handheld scanner or typed code* box and scan.
 3. A green result closes on its own after 3.5 seconds. Yellow and red results stay on screen until the marshal taps **Scan next**.
 4. The MHRMO can watch every gate live on the **Gate log** page and download it as CSV.
@@ -66,7 +66,7 @@ npm install
 npm run dev
 ```
 
-The preview opens at <http://localhost:3000>. Without `DATABASE_URL` it uses a temporary in-memory Postgres (PGlite), and any PIN works.
+The preview opens at <http://localhost:3000>. Without `DATABASE_URL` it uses a temporary in-memory Postgres (PGlite), and any admin PIN works.
 
 `npm test` checks the scan logic: first entry, repeat scan, tampered code, foreign QR, a pass that is not on the list, and two gates scanning one pass at once.
 
@@ -76,7 +76,7 @@ The preview opens at <http://localhost:3000>. Without `DATABASE_URL` it uses a t
 api/scan.js      POST  verify a code and record the scan
 api/guests.js    GET/POST  guest list (admin PIN)
 api/log.js       GET   totals and recent scans
-api/session.js   GET   check a PIN
+api/session.js   GET   open a gate session (admin PIN optional)
 lib/core.js      signing, duplicate detection, summaries
 lib/db.js        Neon Postgres access and table setup
 public/          scanner app (seal, letterhead, QR libraries are bundled)

@@ -38,8 +38,8 @@
     <p class="muted">Friday, December 18, 2026 · 5:00 PM · Asuncion Cultural and Sports Center</p>
     <label for="gateName">Gate or station name</label>
     <input id="gateName" required maxlength="40" placeholder="Main Gate" autocomplete="off">
-    <label for="pin">PIN</label>
-    <input id="pin" type="password" inputmode="numeric" required autocomplete="current-password" placeholder="Gate or admin PIN">
+    <label for="pin">Admin PIN <span class="muted">(MHRMO only, leave blank at the gate)</span></label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Optional">
     <p id="loginErr" class="err" hidden></p>
     <button class="btn red big" type="submit">Start scanning</button>
   </form>

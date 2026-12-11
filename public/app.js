@@ -31,7 +31,7 @@ function fmtTime(at, withDate) {
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', 'x-gate-pin': S.pin, 'x-admin-pin': S.pin },
+    headers: { 'Content-Type': 'application/json', 'x-admin-pin': S.pin },
     body: opts.body ? JSON.stringify(opts.body) : undefined
   });
   let data = {};
@@ -51,7 +51,7 @@ async function signIn(pin, gate) {
 
 function showLogin(msg) {
   $('#app').hidden = true; $('#login').hidden = false;
-  $('#gateName').value = S.gate || '';
+  if (S.gate && !$('#gateName').value) $('#gateName').value = S.gate;
   $('#loginErr').hidden = !msg; $('#loginErr').textContent = msg || '';
 }
 
@@ -61,6 +61,7 @@ function showApp() {
   $('#tabGuests').hidden = !S.admin;
   try { S.mine = JSON.parse(store.get('yep.mine.' + S.gate) || '[]'); } catch { S.mine = []; }
   renderMine();
+  selectTab('scan');
   refreshLog();
 }
 
@@ -69,7 +70,7 @@ $('#loginForm').addEventListener('submit', async e => {
   const btn = e.submitter || $('#loginForm .btn');
   btn.disabled = true;
   try { await signIn($('#pin').value.trim(), $('#gateName').value.trim() || 'Main Gate'); }
-  catch (err) { showLogin(err.status === 401 ? 'That PIN is not correct.' : 'Cannot reach the server: ' + err.message); }
+  catch (err) { showLogin(err.status === 401 ? 'That admin PIN is not correct. Leave it blank to scan only.' : 'Cannot reach the server: ' + err.message); }
   btn.disabled = false;
 });
 
@@ -187,8 +188,7 @@ async function check(code) {
     remember(r, code);
     refreshLog();
   } catch (e) {
-    if (e.status === 401) { showLogin('Your PIN was changed or expired. Sign in again.'); }
-    else showResult({ status: 'error', message: e.message });
+    showResult({ status: 'error', message: e.message });
   }
   checking = false;
 }
@@ -297,7 +297,6 @@ async function refreshLog() {
       <td data-l="Result"><span class="chip ${cls[r.result] || ''}">${esc(r.result)}</span></td></tr>`).join('')
       : '<tr><td colspan="6" class="muted">No scans recorded yet. They will appear here from every gate.</td></tr>';
   } catch (e) {
-    if (e.status === 401) return showLogin('Sign in again.');
     $('#logStamp').textContent = 'Offline: ' + e.message;
   }
   if (!$('#app').hidden) logTimer = setTimeout(refreshLog, 15000);
@@ -491,6 +490,6 @@ function saveBlob(blob, name) {
 }
 
 // ---------- boot ----------
-if (S.pin && S.gate) signIn(S.pin, S.gate).catch(() => showLogin());
+if (S.gate) signIn(S.pin, S.gate).catch(() => showLogin());
 else showLogin();
 }
