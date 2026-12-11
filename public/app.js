@@ -481,11 +481,10 @@ function orbit(ctx, cx, cy, R, color) {
   ctx.restore();
 }
 
-// Gate pass image: an event access badge built around the HRMO logo
+// Gate pass image: an event access badge (no office logo or office name on the pass)
 async function drawPass(cv, g) {
   const ctx = cv.getContext('2d'); const W = cv.width, H = cv.height;
   try { await Promise.all(['900 40px Archivo', '700 40px Lexend', '400 40px Lexend'].map(f => document.fonts.load(f))); } catch {}
-  const logo = await loadImg('img/hrmo-logo.png');
   const wide = on => { if ('fontStretch' in ctx) ctx.fontStretch = on ? 'expanded' : 'normal'; };
   const C = { navy: '#00415a', deep: '#022c3d', sky: '#5bc2f9', azure: '#009cf8', ink: '#0b2230', muted: '#4a6878' };
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
@@ -495,22 +494,19 @@ async function drawPass(cv, g) {
   const grad = ctx.createLinearGradient(0, 0, 0, top);
   grad.addColorStop(0, C.navy); grad.addColorStop(1, C.deep);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, W, top);
-  orbit(ctx, W / 2, 190, 330, C.sky);
+  orbit(ctx, W / 2, 280, 330, C.sky);
   let seed = Number(g.passId) * 9301 + 49297;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   for (let i = 0; i < 26; i++) { ctx.fillStyle = [C.sky, C.azure, '#ffffff'][i % 3]; ctx.globalAlpha = .25 + rnd() * .35; ctx.beginPath(); ctx.arc(rnd() * W, 30 + rnd() * (top - 120), 3 + rnd() * 6, 0, Math.PI * 2); ctx.fill(); }
   ctx.globalAlpha = 1;
-  // logo disc
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(W / 2, 190, 128, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = C.sky; ctx.lineWidth = 10; ctx.stroke();
-  ctx.drawImage(logo, W / 2 - 118, 72, 236, 236);
 
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   wide(true);
-  ctx.fillStyle = C.sky; ctx.font = '700 26px Archivo';
-  ctx.fillText('HRMO  ·  MUNICIPALITY OF ASUNCION', W / 2, 372);
-  ctx.fillStyle = '#fff'; ctx.font = '900 70px Archivo';
-  ctx.fillText('YEAR-END PARTY 2026', W / 2, 452, W - 80);
+  ctx.fillStyle = C.sky; ctx.font = '700 28px Archivo';
+  ctx.fillText('MUNICIPALITY OF ASUNCION', W / 2, 150);
+  ctx.fillStyle = '#fff'; ctx.font = '900 104px Archivo';
+  ctx.fillText('YEAR-END', W / 2, 270, W - 120);
+  ctx.fillText('PARTY 2026', W / 2, 384, W - 120);
   // pill
   ctx.font = '800 28px Archivo';
   const pill = 'GATE PASS', pw = ctx.measureText(pill).width + 64;
@@ -560,13 +556,13 @@ $('#passSave').addEventListener('click', () => {
 function printPasses(list) {
   if (!list.length) { $('#addMsg').textContent = 'Select at least one guest to print.'; return; }
   $('#printArea').innerHTML = list.map(g => `<div class="pp">
-    <div class="pp-top"><img src="img/hrmo-logo.png" alt=""><div><p class="pp-k">HRMO · Municipality of Asuncion</p><p class="pp-t">Year-End Party 2026</p></div><span class="pp-tag">Gate pass</span></div>
+    <div class="pp-top"><div><p class="pp-k">Municipality of Asuncion</p><p class="pp-t">Year-End Party 2026</p></div><span class="pp-tag">Gate pass</span></div>
     <div class="pp-body">${makeQr(g.code).createSvgTag({ cellSize: 4, margin: 1, scalable: true })}
       <div><p class="pp-name">${esc(g.name)}</p><p class="pp-off">${esc(g.office || g.category)}</p>
       <p class="pp-meta"><b>${esc(EVENT.when)}</b><br>${esc(EVENT.where)}<br>Dress code: ${esc(EVENT.dress)}</p>
       <p class="pp-no">PASS NO. ${esc(g.passId)} · ${esc(g.category)}</p></div></div>
     <div class="pp-foot">Valid for one entry · Present this QR code at the gate · Do not share</div></div>`).join('');
-  loadImg('img/hrmo-logo.png').finally(() => setTimeout(() => window.print(), 150));
+  setTimeout(() => window.print(), 150);
 }
 $('#printAll').addEventListener('click', () => printPasses(S.guests));
 $('#delSel').addEventListener('click', async () => {
