@@ -39,7 +39,7 @@
     <label for="gateName">Gate or station name</label>
     <input id="gateName" required maxlength="40" placeholder="Main Gate" autocomplete="off">
     <label for="pin">Admin PIN <span class="muted">(MHRMO only, leave blank at the gate)</span></label>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Optional">
+    <input id="pin" type="password" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="Optional">
     <p id="loginErr" class="err" hidden></p>
     <button class="btn red big" type="submit">Start scanning</button>
   </form>
