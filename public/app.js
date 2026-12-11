@@ -29,21 +29,35 @@ function fmtTime(at, withDate) {
 
 // ---------- api ----------
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', 'x-admin-pin': S.pin },
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
+  const ctl = new AbortController();
+  const timer = opts.timeout ? setTimeout(() => ctl.abort(), opts.timeout) : 0;
+  let res;
+  try {
+    res = await fetch(path, {
+      method: opts.method || 'GET',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': S.pin },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: ctl.signal
+    });
+  } catch (err) {
+    const e = new Error(err.name === 'AbortError' ? 'The server took too long to answer' : 'No internet connection');
+    e.network = true; throw e;
+  } finally { clearTimeout(timer); }
   let data = {};
   try { data = await res.json(); } catch {}
-  if (!res.ok) { const e = new Error(data.message || data.error || res.statusText); e.status = res.status; e.code = data.error; throw e; }
+  if (!res.ok) { const e = new Error(data.message || data.error || res.statusText); e.status = res.status; e.code = data.error; e.network = res.status >= 500; throw e; }
   return data;
 }
 
 // ---------- sign in ----------
 async function signIn(pin, gate) {
   S.pin = pin;
-  const r = await api('/api/session');
+  let r;
+  try { r = await api('/api/session', { timeout: 6000 }); }
+  catch (e) {
+    if (!e.network || !roster.load()) throw e;
+    r = { admin: false }; // offline: open the scanner with the saved guest list
+  }
   S.gate = gate; S.admin = !!r.admin;
   store.set('yep.pin', pin); store.set('yep.gate', gate);
   showApp();
@@ -64,6 +78,7 @@ function showApp() {
   renderMine();
   selectTab('scan');
   refreshLog();
+  roster.load(); roster.refresh(); netStatus();
 }
 
 $('#loginForm').addEventListener('submit', async e => {
@@ -192,24 +207,29 @@ $('#manualForm').addEventListener('submit', async e => {
 
 // ---------- verify with server ----------
 let checking = false, logSoon = 0;
+const newScanId = () => (S.gate.replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'gate') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 async function check(code) {
   if (checking || !$('#result').hidden) return;
   checking = true;
   $('.stage').classList.add('checking');          // instant feedback while the server answers
   try { navigator.vibrate?.(25); } catch {}
   const t0 = performance.now();
+  const scanId = newScanId();
+  let r;
   try {
-    const r = await api('/api/scan', { method: 'POST', body: { code, gate: S.gate } });
+    r = await api('/api/scan', { method: 'POST', body: { code, gate: S.gate, scanId }, timeout: 4000 });
     r.ms = Math.round(performance.now() - t0);
-    showResult(r);
-    remember(r, code);
-    bumpTally(r.status);
-    clearTimeout(logSoon); logSoon = setTimeout(refreshLog, 2000); // refresh totals after the rush, not on every scan
+    setOnline(true);
   } catch (e) {
-    showResult({ status: 'error', message: e.message });
+    if (e.network) { setOnline(false); r = await offlineCheck(code, scanId); }
+    else r = { status: 'error', message: e.message };
   }
+  showResult(r);
+  if (r.status !== 'error') { remember(r, code, scanId); bumpTally(r.status); }
+  clearTimeout(logSoon); logSoon = setTimeout(refreshLog, 2000); // refresh totals after the rush, not on every scan
   $('.stage').classList.remove('checking');
   checking = false;
+  if (online) sync();
 }
 function bumpTally(status) {
   const inc = id => { const el = $(id); el.textContent = String((Number(el.textContent) || 0) + 1); };
@@ -220,7 +240,8 @@ function bumpTally(status) {
 const REASONS = {
   not_lgu_pass: 'This QR code is not an LGU Asuncion Year-End Party gate pass.',
   bad_signature: 'This pass failed the security check. It may be altered or copied by hand.',
-  not_on_list: 'The pass number is not on the guest list. Refer the guest to the MHRMO desk.'
+  not_on_list: 'The pass number is not on the guest list. Refer the guest to the MHRMO desk.',
+  offline_unknown: 'This code is not on the guest list saved on this phone. Refer the guest to the MHRMO desk.'
 };
 
 let rTimer = 0;
@@ -241,8 +262,9 @@ function showResult(r) {
     set('#rTitle', 'Already scanned');
     set('#rName', g.name);
     set('#rOffice', g.office);
-    set('#rDetail', 'This QR code was already used to enter at ' + fmtTime(r.first?.at, true) + ' through ' + (r.first?.gate || 'a gate') +
-      '. Scan attempts so far: ' + (r.attempts || 2) + '. Do not admit again without checking with the event marshal.');
+    set('#rDetail', r.first ? 'This QR code was already used to enter at ' + fmtTime(r.first.at, true) + ' through ' + (r.first.gate || 'a gate') +
+      '. Scan attempts so far: ' + (r.attempts || 2) + '. Do not admit again without checking with the event marshal.'
+      : 'This QR code was already used to enter. Do not admit again without checking with the event marshal.');
     beep('warn');
   } else if (r.status === 'invalid') {
     set('#rKicker', 'Not admitted');
@@ -258,7 +280,8 @@ function showResult(r) {
     set('#rDetail', 'The scan could not be checked against the guest list (' + (r.message || 'network error') + '). Check the internet connection and scan again.');
     beep('bad');
   }
-  $('#rSpeed').textContent = r.ms ? `Checked in ${(r.ms / 1000).toFixed(2)} s` : '';
+  $('#rSpeed').textContent = r.offline ? 'Checked offline on this phone. It will sync when the internet is back.' : r.ms ? `Checked in ${(r.ms / 1000).toFixed(2)} s` : '';
+  box.classList.toggle('off', !!r.offline);
   box.hidden = false;
   $('#rClose').focus();
   clearTimeout(rTimer);
@@ -274,18 +297,132 @@ $('#rClose').addEventListener('click', closeResult);
 $('#result').addEventListener('click', e => { if ($('#result').classList.contains('admitted') && e.target !== $('#rClose')) closeResult(); });
 document.addEventListener('keydown', e => { if (!$('#result').hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); closeResult(); $('#manual').focus(); } });
 
-function remember(r, code) {
-  S.mine.unshift({ status: r.status, at: r.at || new Date().toISOString(), name: r.guest?.name || (r.status === 'invalid' ? 'Invalid code' : ''), office: r.guest?.office || (r.passId ? 'Pass ' + r.passId : String(code).slice(0, 28)) });
+function saveMine() { store.set('yep.mine.' + S.gate, JSON.stringify(S.mine)); renderMine(); }
+function remember(r, code, scanId) {
+  if (!r.offline && (r.status === 'admitted' || r.status === 'duplicate')) roster.mark(r.guest?.passId || r.passId);
+  S.mine.unshift({ scanId, offline: !!r.offline, status: r.status, at: r.at || new Date().toISOString(), name: r.guest?.name || (r.status === 'invalid' ? 'Invalid code' : ''), office: r.guest?.office || (r.passId ? 'Pass ' + r.passId : String(code).slice(0, 28)) });
   S.mine = S.mine.slice(0, 50);
   store.set('yep.mine.' + S.gate, JSON.stringify(S.mine));
   renderMine();
 }
-const LABEL = { admitted: 'Admitted', duplicate: 'Already scanned', invalid: 'Invalid', error: 'Error' };
+const LABEL = { admitted: 'Admitted', duplicate: 'Already scanned', invalid: 'Invalid', error: 'Error', conflict: 'Used at another gate' };
 function renderMine() {
   const items = S.mine.filter(m => m.status !== 'error');
-  $('#mine').innerHTML = items.length ? items.map(m => `<li class="${esc(m.status)}"><span class="t">${esc(fmtTime(m.at))}</span><span><div class="n">${esc(m.name)}</div><div class="o">${esc(m.office)}</div></span><span class="chip ${esc(m.status)}">${esc(LABEL[m.status])}</span></li>`).join('')
+  $('#mine').innerHTML = items.length ? items.map(m => `<li class="${esc(m.status)}"><span class="t">${esc(fmtTime(m.at))}</span><span><div class="n">${esc(m.name)}</div><div class="o">${esc(m.note || m.office)}</div></span><span class="chip ${esc(m.status === 'conflict' ? 'duplicate' : m.status)}">${esc(LABEL[m.status])}${m.offline && !m.synced ? ' · offline' : ''}</span></li>`).join('')
     : '<li class="empty">No scans yet on this device.</li>';
 }
+
+// ---------- offline mode ----------
+// Each gate phone keeps the guest list (names + one-way hashes of valid codes) and the passes already admitted.
+// If the server cannot be reached, the phone checks the pass itself, saves the scan, and sends it when the internet is back.
+let online = navigator.onLine !== false;
+const roster = {
+  data: null,
+  load() {
+    if (this.data) return this.data;
+    try { this.data = JSON.parse(store.get('yep.roster') || 'null'); } catch { this.data = null; }
+    if (this.data) this.index();
+    return this.data;
+  },
+  index() {
+    this.byHash = new Map(this.data.guests.map(g => [g.h, g]));
+    this.admitted = new Set([...this.data.admitted, ...Object.keys(offAdmitted.get())]);
+  },
+  async refresh() {
+    try {
+      const d = await api('/api/roster', { timeout: 15000 });
+      d.savedAt = Date.now();
+      this.data = d; this.index();
+      store.set('yep.roster', JSON.stringify(d));
+      setOnline(true);
+    } catch (e) { if (e.network) setOnline(false); }
+    netStatus();
+  },
+  // a pass the server just admitted or saw again: remember it so an offline re-scan is caught
+  mark(passId) {
+    if (!this.data || !passId || this.admitted.has(passId)) return;
+    this.admitted.add(passId); this.data.admitted.push(passId);
+    store.set('yep.roster', JSON.stringify(this.data));
+  }
+};
+const queue = {
+  get() { try { return JSON.parse(store.get('yep.queue') || '[]'); } catch { return []; } },
+  set(q) { store.set('yep.queue', JSON.stringify(q)); netStatus(); }
+};
+
+const offAdmitted = {
+  get() { try { return JSON.parse(store.get('yep.offadm') || '{}'); } catch { return {}; } },
+  set(v) { store.set('yep.offadm', JSON.stringify(v)); }
+};
+
+async function sha24(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+}
+
+async function offlineCheck(code, scanId) {
+  const at = new Date().toISOString();
+  const text = String(code).trim().toUpperCase();
+  const r = roster.load();
+  if (!r || !crypto.subtle) return { status: 'error', message: 'no internet, and this phone has no saved guest list yet' };
+  queue.set([...queue.get(), { scanId, code: text, gate: S.gate, at }]);
+  if (!/^ASN26-\d{4,6}-[A-Z2-9]{10}$/.test(text)) return { status: 'invalid', reason: 'not_lgu_pass', at, gate: S.gate, offline: true };
+  const g = roster.byHash.get(await sha24(text));
+  if (!g) return { status: 'invalid', reason: 'offline_unknown', passId: text.split('-')[1], at, gate: S.gate, offline: true };
+  const guest = { passId: g.p, name: g.n, office: g.o, category: g.c };
+  const offAdm = offAdmitted.get();
+  const local = offAdm[g.p];
+  if (roster.admitted.has(g.p) || local) {
+    return { status: 'duplicate', guest, at, gate: S.gate, offline: true, first: local || null };
+  }
+  roster.admitted.add(g.p);
+  offAdm[g.p] = { at, gate: S.gate }; offAdmitted.set(offAdm); // survives a reload while still offline
+  return { status: 'admitted', guest, at, gate: S.gate, offline: true };
+}
+
+let syncing = false;
+async function sync() {
+  if (syncing) return;
+  let q = queue.get();
+  if (!q.length) return;
+  syncing = true;
+  let conflicts = 0;
+  for (const item of q.slice()) {
+    let r;
+    try { r = await api('/api/scan', { method: 'POST', body: item, timeout: 8000 }); }
+    catch (e) { if (e.network) { setOnline(false); break; } r = null; } // other errors: drop the item rather than block the queue
+    q = queue.get().filter(x => x.scanId !== item.scanId); queue.set(q);
+    const m = S.mine.find(x => x.scanId === item.scanId);
+    if (m && r) {
+      m.synced = true;
+      if (m.status === 'admitted' && r.status === 'duplicate') {
+        m.status = 'conflict'; conflicts++;
+        m.note = `Already used at ${r.first?.gate || 'another gate'}${r.first ? ' at ' + fmtTime(r.first.at) : ''}`;
+      }
+    }
+  }
+  saveMine();
+  syncing = false;
+  if (!queue.get().length) { offAdmitted.set({}); setOnline(true); roster.refresh(); refreshLog(); }
+  if (conflicts) showNotice(`${conflicts} pass${conflicts === 1 ? ' that was' : 'es that were'} let in while offline had already been used at another gate. See "Scanned at this gate".`);
+}
+
+function setOnline(v) { if (online !== v) { online = v; netStatus(); } }
+function netStatus() {
+  const n = queue.get().length;
+  const el = $('#net');
+  el.className = 'net ' + (online ? (n ? 'sync' : 'on') : 'off');
+  el.textContent = online ? (n ? `Syncing ${n}…` : 'Online') : `Offline${n ? ` · ${n} to sync` : ''}`;
+  const r = roster.data;
+  el.title = r ? `Guest list saved on this phone: ${r.guests.length} guests, updated ${new Date(r.savedAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}` : 'No guest list saved on this phone yet';
+}
+function showNotice(t) { const el = $('#notice'); el.textContent = t; el.hidden = false; }
+$('#notice').addEventListener('click', () => { $('#notice').hidden = true; });
+window.addEventListener('online', () => { setOnline(true); sync(); });
+window.addEventListener('offline', () => setOnline(false));
+setInterval(() => { if (!$('#app').hidden) { if (queue.get().length) sync(); } }, 20000);
+setInterval(() => { if (!$('#app').hidden && online) roster.refresh(); }, 120000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 // ---------- sounds ----------
 let actx = null;
@@ -309,8 +446,9 @@ let logTimer = 0;
 async function refreshLog() {
   clearTimeout(logTimer);
   try {
-    const d = await api('/api/log');
+    const d = await api('/api/log', { timeout: 8000 });
     S.log = d;
+    setOnline(true); if (queue.get().length) sync();
     // A cleared log also clears this device's "Scanned at this gate" list.
     if (d.clearedAt && String(d.clearedAt) !== store.get('yep.cleared')) {
       const keep = S.mine.filter(m => new Date(m.at).getTime() > d.clearedAt);
@@ -334,6 +472,7 @@ async function refreshLog() {
       <td data-l="Result"><span class="chip ${cls[r.result] || ''}">${esc(r.result)}</span></td></tr>`).join('')
       : '<tr><td colspan="6" class="muted">No scans recorded yet. They will appear here from every gate.</td></tr>';
   } catch (e) {
+    if (e.network) setOnline(false);
     $('#logStamp').textContent = 'Offline: ' + e.message;
   }
   if (!$('#app').hidden) logTimer = setTimeout(refreshLog, 15000);
@@ -367,9 +506,28 @@ async function loadGuests() {
   }
 }
 
+// Names are compared without titles, punctuation, accents, letter case or word order,
+// so "HON. DELA CRUZ, JUAN" and "Juan Dela Cruz" count as the same person. Jr./Sr./III are kept.
+const TITLES = new Set('hon atty mr mrs ms miss dr dra engr prof arch rev fr sis bro pmaj pcapt plt pltcol pcol pbgen pgen pssg pcpl pmsg psms pems pat patrolman patrolwoman sfo1 sfo2 sfo3 sfo4 fo1 fo2 fo3 insp sinsp cinsp supt'.split(' '));
+function normName(name) {
+  return String(name || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(w => w && !TITLES.has(w)).sort().join(' ');
+}
+function dupGroups(guests) {
+  const by = new Map();
+  for (const g of guests) { const k = normName(g.name); if (k) by.set(k, [...(by.get(k) || []), g]); }
+  return [...by.values()].filter(a => a.length > 1);
+}
+let dupOnly = false;
 function renderGuests() {
   const q = $('#gSearch').value.trim().toLowerCase();
-  const list = S.guests.filter(g => !q || (g.passId + ' ' + g.name + ' ' + g.office + ' ' + g.category).toLowerCase().includes(q));
+  let pool = S.guests;
+  if (dupOnly) {
+    const groups = dupGroups(S.guests);
+    pool = groups.flat();
+    $('#addMsg').textContent = groups.length ? `${pool.length} guests share ${groups.length} name${groups.length === 1 ? '' : 's'}. Delete the extra passes you don't need, then click "Show all".` : 'No duplicate names found.';
+  }
+  const list = pool.filter(g => !q || (g.passId + ' ' + g.name + ' ' + g.office + ' ' + g.category).toLowerCase().includes(q));
   const inCount = S.guests.filter(g => g.admittedAt).length;
   $('#gCount').textContent = `${S.guests.length} · ${inCount} in`;
   $('#gBody').innerHTML = list.length ? list.map(g => `<tr>
@@ -383,6 +541,12 @@ function renderGuests() {
   $('#resetNo').hidden = S.guests.length > 0;
 }
 $('#gSearch').addEventListener('input', renderGuests);
+$('#dupBtn').addEventListener('click', () => {
+  dupOnly = !dupOnly;
+  $('#dupBtn').textContent = dupOnly ? 'Show all' : 'Find duplicates';
+  if (!dupOnly) $('#addMsg').textContent = '';
+  renderGuests();
+});
 $('#selAll').addEventListener('change', e => $$('.sel').forEach(c => { c.checked = e.target.checked; }));
 $('#gBody').addEventListener('click', e => {
   const b = e.target.closest('[data-pass]');
@@ -402,6 +566,8 @@ async function createGuests(list) {
 
 $('#addForm').addEventListener('submit', async e => {
   e.preventDefault();
+  const same = S.guests.find(g => normName(g.name) === normName($('#gName').value));
+  if (same && !confirm(`${same.name} is already on the list as pass no. ${same.passId}${same.office ? ' (' + same.office + ')' : ''}.\n\nCreate another pass anyway?`)) return;
   const made = await createGuests([{ name: $('#gName').value, office: $('#gOffice').value, category: $('#gCat').value }]);
   if (made.length) { $('#gName').value = ''; $('#gName').focus(); openPass(made[0]); }
 });
@@ -455,10 +621,70 @@ $('#bulkBtn').addEventListener('click', async () => {
   const list = toGuests(parseCsv($('#bulk').value));
   if (!list.length) { $('#addMsg').textContent = 'Nothing to add yet.'; return; }
   if (list.length > 1000) { $('#addMsg').textContent = `That list has ${list.length} guests. Upload at most 1000 at a time.`; return; }
-  const ex = list[0];
-  if (!confirm(`Create ${list.length} passes?\n\nFirst guest:\nName: ${ex.name}\nOffice: ${ex.office || '(none)'}\nCategory: ${ex.category}`)) return;
-  const made = await createGuests(list);
+  if (!S.guests.length) await loadGuests();
+  const choice = await reviewImport(list);
+  if (!choice) return;
+  const made = await createGuests(choice);
   if (made.length) { $('#bulk').value = ''; $('#csvFile').value = ''; }
+});
+
+function reviewImport(list) {
+  const onList = new Map(S.guests.map(g => [normName(g.name), g]));
+  const seen = new Map(), fresh = [], dups = [];
+  list.forEach((g, i) => {
+    const k = normName(g.name);
+    if (onList.has(k)) dups.push({ g, why: `already on the list as pass no. ${onList.get(k).passId}` });
+    else if (seen.has(k)) dups.push({ g, why: `repeated in this file (row ${seen.get(k) + 1})` });
+    else { seen.set(k, i); fresh.push(g); }
+  });
+  const ex = list[0];
+  $('#impSum').innerHTML = `<b>${list.length}</b> guest${list.length === 1 ? '' : 's'} in this list. Check that the first one reads correctly:`;
+  $('#impFirst').innerHTML = `<dt>Name</dt><dd>${esc(ex.name)}</dd><dt>Office</dt><dd>${esc(ex.office || '(none)')}</dd><dt>Category</dt><dd>${esc(ex.category)}</dd>`;
+  $('#impDup').hidden = !dups.length;
+  $('#impDupHead').textContent = `${dups.length} name${dups.length === 1 ? ' looks' : 's look'} like ${dups.length === 1 ? 'a duplicate' : 'duplicates'}:`;
+  $('#impDupList').innerHTML = dups.slice(0, 50).map(d => `<li><b>${esc(d.g.name)}</b> <span class="muted">${esc(d.why)}</span></li>`).join('') + (dups.length > 50 ? `<li class="muted">and ${dups.length - 50} more</li>` : '');
+  $('#impSkip').textContent = dups.length ? `Create ${fresh.length} pass${fresh.length === 1 ? '' : 'es'}, skip ${dups.length} duplicate${dups.length === 1 ? '' : 's'}` : `Create ${list.length} pass${list.length === 1 ? '' : 'es'}`;
+  $('#impSkip').disabled = !fresh.length;
+  $('#impAll').hidden = !dups.length;
+  $('#impAll').textContent = `Create all ${list.length} anyway`;
+  $('#impDlg').hidden = false;
+  return new Promise(done => {
+    const close = v => { $('#impDlg').hidden = true; $('#impSkip').onclick = $('#impAll').onclick = $('#impCancel').onclick = null; done(v); };
+    $('#impSkip').onclick = () => close(dups.length ? fresh : list);
+    $('#impAll').onclick = () => close(list);
+    $('#impCancel').onclick = () => close(null);
+  });
+}
+
+// ---------- all pass images as one zip (one folder per office) ----------
+$('#zipBtn').addEventListener('click', async () => {
+  const ids = new Set($$('.sel:checked').map(c => c.value));
+  const list = ids.size ? S.guests.filter(g => ids.has(g.passId)) : S.guests;
+  if (!list.length) { $('#addMsg').textContent = 'No guests to make passes for yet.'; return; }
+  if (!window.fflate) { $('#addMsg').textContent = 'The zip tool did not load. Reload the page and try again.'; return; }
+  if (!ids.size && !confirm(`Make pass images for all ${list.length} guests?\n\nThey are saved as one .zip file with a folder for each office. This can take a minute or two. Tick guests first to download only some.`)) return;
+  const btn = $('#zipBtn'); btn.disabled = true;
+  const safe = s => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'No office';
+  const cv = document.createElement('canvas'); cv.width = $('#passCanvas').width; cv.height = $('#passCanvas').height;
+  const files = {}; const used = new Set();
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const g = list[i];
+      await drawPass(cv, g);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      let path = `${safe(g.office)}/${g.passId} - ${safe(g.name)}.png`;
+      while (used.has(path.toLowerCase())) path = path.replace(/\.png$/, '-2.png');
+      used.add(path.toLowerCase());
+      files[path] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]; // PNGs are already compressed
+      if (i % 5 === 0 || i === list.length - 1) $('#addMsg').textContent = `Making pass images… ${i + 1} of ${list.length}`;
+    }
+    $('#addMsg').textContent = 'Packing the zip file…';
+    await new Promise(r => setTimeout(r, 30));
+    const zipped = fflate.zipSync(files);
+    saveBlob(new Blob([zipped], { type: 'application/zip' }), list.length === S.guests.length ? 'YEP2026-gate-passes.zip' : `YEP2026-gate-passes-${list.length}.zip`);
+    $('#addMsg').textContent = `Saved ${list.length} pass image${list.length === 1 ? '' : 's'} (${(zipped.length / 1048576).toFixed(0)} MB), one folder per office.`;
+  } catch (e) { $('#addMsg').textContent = 'Could not make the zip: ' + e.message; }
+  btn.disabled = false;
 });
 
 $('#guestCsv').addEventListener('click', () => download('yep2026-guest-list.csv',

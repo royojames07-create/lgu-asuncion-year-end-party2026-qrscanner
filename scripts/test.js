@@ -49,5 +49,18 @@ const core = require('../lib/core');
   r = await core.scan(fresh[0].code, 'Main Gate');
   assert.equal(r.status, 'admitted');
   assert.equal((await core.allScans()).length, 1);
+  // re-sending the same scan (offline sync / retry) returns the first answer and records nothing new
+  const g2 = (await core.addGuests([{ name: 'Sync Guest' }]))[0];
+  const offlineAt = new Date(Date.now() - 60000).toISOString();
+  const a1 = await core.scan(g2.code, 'Gate C', { scanId: 'phone1-abc123', at: offlineAt });
+  const a2 = await core.scan(g2.code, 'Gate C', { scanId: 'phone1-abc123', at: offlineAt });
+  assert.equal(a1.status, 'admitted'); assert.equal(a2.status, 'admitted'); assert.ok(a2.replay);
+  assert.equal(a1.at, offlineAt);
+  const a3 = await core.scan(g2.code, 'Gate D', { scanId: 'phone2-xyz789' });
+  assert.equal(a3.status, 'duplicate'); assert.equal(a3.first.gate, 'Gate C');
+  const ro = await core.roster();
+  assert.ok(ro.guests.find(x => x.p === g2.passId).h.length === 24);
+  assert.ok(!JSON.stringify(ro).includes(g2.code));
+  assert.ok(ro.admitted.includes(g2.passId));
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

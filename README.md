@@ -58,10 +58,25 @@ If the database is in another region, create a new Neon database in Singapore be
 1. Each marshal opens the site on a phone, enters the gate name (*Main Gate*, *VIP Gate* and so on), leaves the PIN blank, then taps **Start camera**.
    Anyone with the link can open the scanner and the gate log, so share the link only with the marshals.
 2. A handheld scanner works as a keyboard: click into the *Handheld scanner or typed code* box and scan.
-3. A green result closes on its own after 3.5 seconds. Yellow and red results stay on screen until the marshal taps **Scan next**.
+3. A green result closes on its own after 1.8 seconds. Yellow and red results stay on screen until the marshal taps **Scan next**.
 4. The MHRMO can watch every gate live on the **Gate log** page and download it as CSV.
 
-The site needs internet access to check each code. If the signal at the venue is weak, use a pocket Wi-Fi.
+### If the internet drops
+
+Each phone keeps a copy of the guest list, so scanning goes on without a signal. The pill next to the gate name shows **Offline · N to sync**, and the result screen says it was checked on the phone.
+
+- Before the gates open, sign in on every phone **while online** so it saves the list. Add or delete guests before that, or let the phones sit online for 2 minutes afterwards to pick up the changes.
+- While offline, a phone knows only its own scans. If the same pass is shown at two gates that are both offline, both may let it in.
+- When the signal is back, the phone sends its scans with their real times. If a pass it let in had already been used at another gate, the entry turns into **Used at another gate** and a notice appears.
+- A phone that reloads the page while offline still opens the scanner.
+
+A pocket Wi-Fi at the venue is still the best setup.
+
+## Preparing the passes
+
+- **Add many at once** shows a review before anything is created. Names already on the list, or repeated in the file, are listed; **Create N passes, skip duplicates** leaves them out. Name checks ignore capitals, accents (Ñ = N), punctuation, word order and titles such as HON., ATTY. and DR.
+- **Find duplicates** filters the guest list to names that appear more than once, so the extra passes can be deleted.
+- **Pass images (.zip)** saves one PNG per guest, in one folder per office (for example `SB MEMBERS/0002 - ALMEDA, HON. ALVIN.png`), ready to send to each office. It saves the selected guests, or everyone if none are selected. Each image is about 250 KB, so a full list of 1000 is about 250 MB: do that one on a computer, not a phone.
 
 ## Local preview
 
@@ -84,7 +99,9 @@ api/scan.js      POST  verify a code and record the scan
 api/guests.js    GET/POST  guest list (admin PIN)
 api/log.js       GET   totals and recent scans
 api/session.js   GET   open a gate session (admin PIN optional)
+api/roster.js    GET   offline copy of the list (hashed codes only)
 lib/core.js      signing, duplicate detection, summaries
 lib/db.js        Neon Postgres access and table setup
-public/          scanner app (HRMO logo and QR libraries are bundled)
+public/          scanner app (HRMO logo, QR and zip libraries are bundled)
+public/sw.js     keeps the app usable offline
 ```

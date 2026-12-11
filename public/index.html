@@ -65,8 +65,10 @@
       <button role="tab" data-tab="log">Gate log</button>
       <button role="tab" data-tab="guests" id="tabGuests" hidden>Guests &amp; passes</button>
     </nav>
-    <span class="who"><span class="dot"></span><b id="whoGate"></b><button class="link" id="signOut" type="button">Sign out</button></span>
+    <span class="who"><span id="net" class="net on">Online</span><b id="whoGate"></b><button class="link" id="signOut" type="button">Sign out</button></span>
   </div>
+
+  <div class="wrap"><button id="notice" class="notice" type="button" hidden></button></div>
 
   <!-- Scan -->
   <section id="tab-scan" class="wrap tab scan">
@@ -163,9 +165,11 @@
           <h2>Guest list <span class="muted" id="gCount"></span></h2>
           <div class="actions">
             <button class="btn ghost" id="resetNo" type="button" hidden>Reset pass numbers</button>
+            <button class="btn ghost" id="dupBtn" type="button">Find duplicates</button>
             <button class="btn ghost" id="delSel" type="button">Delete selected</button>
             <button class="btn ghost" id="printSel" type="button">Print selected</button>
             <button class="btn ghost" id="printAll" type="button">Print all</button>
+            <button class="btn ghost" id="zipBtn" type="button">Pass images (.zip)</button>
             <button class="btn ghost" id="guestCsv" type="button">CSV</button>
           </div>
         </div>
@@ -206,6 +210,24 @@
   </div>
 </div>
 
+<!-- Import review -->
+<div id="impDlg" class="dlg" hidden>
+  <div class="dlg-box imp" role="dialog" aria-labelledby="impTitle">
+    <h2 id="impTitle">Review the import</h2>
+    <p id="impSum"></p>
+    <dl id="impFirst" class="imp-first"></dl>
+    <div id="impDup" class="imp-dup" hidden>
+      <p id="impDupHead"></p>
+      <ul id="impDupList"></ul>
+    </div>
+    <div class="row imp-btns">
+      <button class="btn primary" id="impSkip" type="button">Create passes</button>
+      <button class="btn ghost" id="impAll" type="button">Create all anyway</button>
+      <button class="btn ghost" id="impCancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <!-- Print sheet (only visible when printing) -->
 <div id="printArea" class="print-area"></div>
 
@@ -220,6 +242,7 @@
 
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js" defer></script>
+<script src="vendor/fflate.js" defer></script>
 <script src="app.js"></script>
 </body>
 </html>
