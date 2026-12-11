@@ -1,7 +1,7 @@
 # LGU Asuncion Year-End Party 2026: Gate Pass Scanner
 
 QR gate passes for the Year-End Party (Friday, December 18, 2026, 5:00 PM, Asuncion Cultural and Sports Center).
-It runs on **Vercel**, and a **Google Sheet** holds the guest list and every scan.
+It runs on **Vercel**, and a **Neon Postgres** database holds the guest list and every scan.
 
 - **Scan** (gate marshals): a phone camera or a USB/Bluetooth handheld scanner reads the pass. The screen turns
   **green "Welcome!"** for a first entry, **yellow "Already scanned"** (with the time and gate of the first entry) for a reused code,
@@ -11,55 +11,48 @@ It runs on **Vercel**, and a **Google Sheet** holds the guest list and every sca
   (to send by Messenger or email) or print them on A4.
 
 Each QR code holds a pass number and a signature, for example `ASN26-0007-K3J9XQ2M7P`. The signature is made on the server with
-`PASS_SECRET`, so nobody can create a working code by hand. Duplicates are checked against the **Scans** tab, so all gates
-share one record.
+`PASS_SECRET`, so nobody can create a working code by hand. All gates share one database. A unique index allows only one
+admission per pass, so even two gates scanning the same pass at the same instant cannot both let it in.
 
-## 1. Create the Google Sheet
+## 1. Deploy to Vercel
 
-1. Create a blank Google Sheet, for example *YEP 2026 Gate Passes*.
-2. Copy its id from the URL: `https://docs.google.com/spreadsheets/d/`**`THIS_PART`**`/edit`.
-3. The app creates the **Guests** and **Scans** tabs and their header rows the first time it runs.
+Import the GitHub repository in Vercel (**Add New → Project**) and leave **Framework preset** set to *Other*.
 
-## 2. Create a Google service account
+## 2. Connect a Neon database
 
-1. Go to <https://console.cloud.google.com/> and create or select a project.
-2. Under **APIs & Services → Library**, enable the **Google Sheets API**.
-3. Under **APIs & Services → Credentials → Create credentials → Service account**, create the account. It needs no roles.
-4. Open the service account, go to **Keys → Add key → JSON**, and download the file.
-5. In the Google Sheet, click **Share**, add the service account email (`…@….iam.gserviceaccount.com`) as **Editor**, and uncheck "Notify".
+1. In the Vercel project, open the **Storage** tab, choose **Create Database → Neon (Serverless Postgres)**, pick the free plan
+   and the **Singapore** region (closest to Davao), and connect it to the project.
+   This adds `DATABASE_URL` to the project's environment variables for you.
+   - If you already have a Neon account, you can instead copy the connection string from the Neon console
+     (**Connect → Connection string**) and add it as `DATABASE_URL` yourself.
+2. You don't need to run any SQL. The app creates the `guests` and `scans` tables the first time it runs.
 
-## 3. Deploy to Vercel
-
-Push this folder to a GitHub repository, then in Vercel choose **Add New → Project** and import it. Leave **Framework preset** set to *Other*.
-You can also deploy from a terminal:
-
-```bash
-npm i -g vercel
-```
-
-```bash
-vercel --prod
-```
+## 3. Add the remaining settings
 
 In **Project → Settings → Environment Variables**, add the following (see `.env.example`):
 
 | Variable | Value |
 |---|---|
-| `GOOGLE_SHEET_ID` | the id from step 1 |
-| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | `client_email` from the JSON key |
-| `GOOGLE_PRIVATE_KEY` | `private_key` from the JSON key, including the BEGIN/END lines |
+| `DATABASE_URL` | added by the Neon integration in step 2 |
 | `PASS_SECRET` | a long random string. **Do not change it after passes are sent**, or every pass becomes invalid. |
 | `GATE_PIN` | PIN for gate marshals (scan and log only) |
 | `ADMIN_PIN` | PIN for MHRMO and admins (adds the Guests & passes tab) |
 
-Redeploy after you save the variables. The site must open over **https** (Vercel does this by default) for phone cameras to work.
+Then open the latest deployment and click **Redeploy**, because new variables only reach deployments made after they are saved.
+The site must open over **https** (Vercel does this by default) for phone cameras to work.
+
+To view the data directly, open the Neon console's **Tables** view, or run SQL there, for example:
+
+```sql
+SELECT at AT TIME ZONE 'Asia/Manila' AS time, pass_id, name, gate, result FROM scans ORDER BY id DESC;
+```
 
 ## 4. On the event day
 
 1. Each marshal opens the site on a phone, enters the gate name (*Main Gate*, *VIP Gate* and so on) and the gate PIN, then taps **Start camera**.
 2. A handheld scanner works as a keyboard: click into the *Handheld scanner or typed code* box and scan.
 3. A green result closes on its own after 3.5 seconds. Yellow and red results stay on screen until the marshal taps **Scan next**.
-4. The Google Sheet fills in live, so the MHRMO can watch the **Scans** tab or the **Gate log** page.
+4. The MHRMO can watch every gate live on the **Gate log** page and download it as CSV.
 
 The site needs internet access to check each code. If the signal at the venue is weak, use a pocket Wi-Fi.
 
@@ -73,9 +66,9 @@ npm install
 npm run dev
 ```
 
-The preview opens at <http://localhost:3000>. Without Google variables it uses a temporary in-memory sheet, and any PIN works.
+The preview opens at <http://localhost:3000>. Without `DATABASE_URL` it uses a temporary in-memory Postgres (PGlite), and any PIN works.
 
-`npm test` checks the scan logic: first entry, repeat scan, tampered code, foreign QR and a pass that is not on the list.
+`npm test` checks the scan logic: first entry, repeat scan, tampered code, foreign QR, a pass that is not on the list, and two gates scanning one pass at once.
 
 ## Files
 
@@ -85,6 +78,6 @@ api/guests.js    GET/POST  guest list (admin PIN)
 api/log.js       GET   totals and recent scans
 api/session.js   GET   check a PIN
 lib/core.js      signing, duplicate detection, summaries
-lib/sheets.js    Google Sheets access (service account)
+lib/db.js        Neon Postgres access and table setup
 public/          scanner app (seal, letterhead, QR libraries are bundled)
 ```

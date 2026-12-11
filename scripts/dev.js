@@ -1,5 +1,5 @@
-// Local preview without Vercel: node scripts/dev.js  (uses an in-memory sheet unless real env vars are set)
-if (!process.env.GOOGLE_SHEET_ID) process.env.MOCK_SHEETS = '1';
+// Local preview without Vercel: node scripts/dev.js  (uses an in-memory Postgres unless DATABASE_URL is set)
+if (!process.env.DATABASE_URL) process.env.PGLITE = '1';
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..', 'public');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };

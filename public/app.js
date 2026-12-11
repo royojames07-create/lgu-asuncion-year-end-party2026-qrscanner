@@ -341,7 +341,7 @@ $('#gBody').addEventListener('click', e => {
 });
 
 async function createGuests(list) {
-  $('#addMsg').textContent = 'Saving to Google Sheet…';
+  $('#addMsg').textContent = 'Saving…';
   try {
     const d = await api('/api/guests', { method: 'POST', body: { guests: list } });
     $('#addMsg').textContent = `Created ${d.created.length} pass${d.created.length === 1 ? '' : 'es'}: ` + d.created.map(g => g.passId + ' ' + g.name).join(', ');

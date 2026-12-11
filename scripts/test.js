@@ -1,5 +1,5 @@
 // Logic test against the in-memory sheet: node scripts/test.js
-process.env.MOCK_SHEETS = '1';
+process.env.PGLITE = '1';
 const assert = require('assert');
 const core = require('../lib/core');
 (async () => {
@@ -16,7 +16,10 @@ const core = require('../lib/core');
   assert.equal(r.status, 'invalid'); assert.equal(r.reason, 'not_lgu_pass');
   r = await core.scan(core.codeFor('0099'), 'Main Gate');
   assert.equal(r.status, 'invalid'); assert.equal(r.reason, 'not_on_list');
+  // two gates scanning the same pass at the same instant: exactly one admission
+  const both = await Promise.all([core.scan(made[1].code, 'Gate A'), core.scan(made[1].code, 'Gate B')]);
+  assert.deepEqual(both.map(r => r.status).sort(), ['admitted', 'duplicate']);
   const s = await core.summary();
-  assert.deepEqual([s.totalGuests, s.admitted, s.duplicates, s.invalid], [2, 1, 1, 3]);
+  assert.deepEqual([s.totalGuests, s.admitted, s.duplicates, s.invalid], [2, 2, 2, 3]);
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
