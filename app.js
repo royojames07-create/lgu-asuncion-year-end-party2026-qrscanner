@@ -1,0 +1,496 @@
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+
+const EVENT = {
+  title: 'LGU Asuncion Year-End Party 2026',
+  when: 'Friday, December 18, 2026 · 5:00 PM',
+  where: 'Asuncion Cultural and Sports Center',
+  dress: 'Cocktail · Emerald Green, Deep Burgundy or Navy Blue'
+};
+
+const S = { pin: store.get('yep.pin') || '', gate: store.get('yep.gate') || '', admin: false, mine: [], guests: [], log: null };
+
+// ---------- time ----------
+function fmtTime(at, withDate) {
+  const d = new Date(at);
+  if (isNaN(d)) return at || '';
+  const o = { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' };
+  if (withDate) Object.assign(o, { month: 'short', day: 'numeric' });
+  return d.toLocaleString('en-PH', o);
+}
+
+// ---------- api ----------
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    method: opts.method || 'GET',
+    headers: { 'Content-Type': 'application/json', 'x-gate-pin': S.pin, 'x-admin-pin': S.pin },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) { const e = new Error(data.message || data.error || res.statusText); e.status = res.status; e.code = data.error; throw e; }
+  return data;
+}
+
+// ---------- sign in ----------
+async function signIn(pin, gate) {
+  S.pin = pin;
+  const r = await api('/api/session');
+  S.gate = gate; S.admin = !!r.admin;
+  store.set('yep.pin', pin); store.set('yep.gate', gate);
+  showApp();
+}
+
+function showLogin(msg) {
+  $('#app').hidden = true; $('#login').hidden = false;
+  $('#gateName').value = S.gate || '';
+  $('#loginErr').hidden = !msg; $('#loginErr').textContent = msg || '';
+}
+
+function showApp() {
+  $('#login').hidden = true; $('#app').hidden = false;
+  $('#whoGate').textContent = S.gate;
+  $('#tabGuests').hidden = !S.admin;
+  try { S.mine = JSON.parse(store.get('yep.mine.' + S.gate) || '[]'); } catch { S.mine = []; }
+  renderMine();
+  refreshLog();
+}
+
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.submitter || $('#loginForm .btn');
+  btn.disabled = true;
+  try { await signIn($('#pin').value.trim(), $('#gateName').value.trim() || 'Main Gate'); }
+  catch (err) { showLogin(err.status === 401 ? 'That PIN is not correct.' : 'Cannot reach the server: ' + err.message); }
+  btn.disabled = false;
+});
+
+$('#signOut').addEventListener('click', () => {
+  stopCam(); store.del('yep.pin'); S.pin = ''; $('#pin').value = ''; showLogin();
+});
+
+// ---------- tabs ----------
+$$('[role=tab]').forEach(b => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+function selectTab(t) {
+  $$('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  $$('.tab').forEach(s => { s.hidden = s.id !== 'tab-' + t; });
+  if (t !== 'scan') stopCam();
+  if (t === 'log') refreshLog();
+  if (t === 'guests') loadGuests();
+}
+
+// ---------- camera scanning ----------
+const video = $('#video');
+const work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+let stream = null, detector = null, raf = 0, busy = false, facing = 'environment', lastCode = '', lastAt = 0, torchOn = false;
+
+if ('BarcodeDetector' in window) {
+  BarcodeDetector.getSupportedFormats?.().then(f => { if (f.includes('qr_code')) detector = new BarcodeDetector({ formats: ['qr_code'] }); }).catch(() => {});
+}
+
+async function startCam() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    camMsg('This browser cannot open the camera here. Use the handheld scanner box below, or open the site over https.');
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    camMsg(e.name === 'NotAllowedError' ? 'Camera permission was refused. Allow camera access in the browser settings, then try again.' : 'Could not open the camera (' + e.name + ').');
+    return;
+  }
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  $('#camMsg').hidden = true;
+  $('.medal').classList.add('scanning');
+  $('#camBtn').textContent = 'Stop camera';
+  $('#flipBtn').hidden = false;
+  const track = stream.getVideoTracks()[0];
+  $('#torchBtn').hidden = !(track.getCapabilities && track.getCapabilities().torch);
+  loop();
+}
+
+function stopCam() {
+  cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null; torchOn = false;
+  $('.medal').classList.remove('scanning');
+  $('#camMsg').hidden = false;
+  $('#camBtn').textContent = 'Start camera';
+  $('#flipBtn').hidden = true; $('#torchBtn').hidden = true;
+}
+
+function camMsg(t) { $('#camMsg p').textContent = t; $('#camMsg').hidden = false; }
+
+$('#camBtn').addEventListener('click', () => { unlockAudio(); stream ? stopCam() : startCam(); });
+$('#flipBtn').addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; stopCam(); startCam(); });
+$('#torchBtn').addEventListener('click', async () => {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return;
+  torchOn = !torchOn;
+  try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch { torchOn = false; }
+});
+
+let lastTick = 0;
+async function loop(ts = 0) {
+  raf = requestAnimationFrame(loop);
+  if (busy || !stream || video.readyState < 2 || ts - lastTick < 120) return;
+  lastTick = ts;
+  busy = true;
+  try {
+    let text = '';
+    if (detector) {
+      const codes = await detector.detect(video);
+      text = codes[0]?.rawValue || '';
+    } else if (window.jsQR) {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const side = Math.min(vw, vh), scale = Math.min(1, 720 / side);
+      work.width = Math.round(side * scale); work.height = work.width;
+      wctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, work.width, work.height);
+      const img = wctx.getImageData(0, 0, work.width, work.height);
+      text = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data || '';
+    }
+    if (text && !(text === lastCode && Date.now() - lastAt < 4000)) {
+      lastCode = text; lastAt = Date.now();
+      await check(text);
+    }
+  } catch {}
+  busy = false;
+}
+
+$('#manualForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = $('#manual').value.trim();
+  if (!v) return;
+  unlockAudio();
+  $('#manual').value = '';
+  await check(v);
+});
+
+// ---------- verify with server ----------
+let checking = false;
+async function check(code) {
+  if (checking || !$('#result').hidden) return;
+  checking = true;
+  try {
+    const r = await api('/api/scan', { method: 'POST', body: { code, gate: S.gate } });
+    showResult(r);
+    remember(r, code);
+    refreshLog();
+  } catch (e) {
+    if (e.status === 401) { showLogin('Your PIN was changed or expired. Sign in again.'); }
+    else showResult({ status: 'error', message: e.message });
+  }
+  checking = false;
+}
+
+const REASONS = {
+  not_lgu_pass: 'This QR code is not an LGU Asuncion Year-End Party gate pass.',
+  bad_signature: 'This pass failed the security check. It may be altered or copied by hand.',
+  not_on_list: 'The pass number is not on the guest list. Refer the guest to the MHRMO desk.'
+};
+
+let rTimer = 0;
+function showResult(r) {
+  const box = $('#result');
+  box.className = 'result ' + r.status;
+  const g = r.guest || {};
+  const set = (id, t) => { $(id).textContent = t || ''; $(id).hidden = !t; };
+  if (r.status === 'admitted') {
+    set('#rKicker', 'Gate pass verified · ' + (g.category || 'Guest'));
+    set('#rTitle', 'Welcome!');
+    set('#rName', g.name);
+    set('#rOffice', g.office);
+    set('#rDetail', 'Pass no. ' + g.passId + ' · admitted ' + fmtTime(r.at) + ' at ' + r.gate + '. Enjoy the celebration!');
+    beep('ok');
+  } else if (r.status === 'duplicate') {
+    set('#rKicker', 'Pass no. ' + g.passId);
+    set('#rTitle', 'Already scanned');
+    set('#rName', g.name);
+    set('#rOffice', g.office);
+    set('#rDetail', 'This QR code was already used to enter at ' + fmtTime(r.first?.at, true) + ' through ' + (r.first?.gate || 'a gate') +
+      '. Scan attempts so far: ' + (r.attempts || 2) + '. Do not admit again without checking with the event marshal.');
+    beep('warn');
+  } else if (r.status === 'invalid') {
+    set('#rKicker', 'Not admitted');
+    set('#rTitle', 'Invalid pass');
+    set('#rName', '');
+    set('#rOffice', r.passId ? 'Pass no. ' + r.passId : '');
+    set('#rDetail', REASONS[r.reason] || 'This code could not be verified.');
+    beep('bad');
+  } else {
+    set('#rKicker', 'Connection problem');
+    set('#rTitle', 'Try again');
+    set('#rName', ''); set('#rOffice', '');
+    set('#rDetail', 'The scan could not be checked against the guest list (' + (r.message || 'network error') + '). Check the internet connection and scan again.');
+    beep('bad');
+  }
+  box.hidden = false;
+  $('#rClose').focus();
+  clearTimeout(rTimer);
+  const bar = $('#rTimer');
+  bar.style.transition = 'none'; bar.style.width = '100%';
+  if (r.status === 'admitted') {
+    requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = 'width 3.5s linear'; bar.style.width = '0%'; }));
+    rTimer = setTimeout(closeResult, 3500);
+  }
+}
+function closeResult() { clearTimeout(rTimer); $('#result').hidden = true; lastAt = Date.now(); }
+$('#rClose').addEventListener('click', closeResult);
+document.addEventListener('keydown', e => { if (!$('#result').hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); closeResult(); $('#manual').focus(); } });
+
+function remember(r, code) {
+  S.mine.unshift({ status: r.status, at: r.at || new Date().toISOString(), name: r.guest?.name || (r.status === 'invalid' ? 'Invalid code' : ''), office: r.guest?.office || (r.passId ? 'Pass ' + r.passId : String(code).slice(0, 28)) });
+  S.mine = S.mine.slice(0, 50);
+  store.set('yep.mine.' + S.gate, JSON.stringify(S.mine));
+  renderMine();
+}
+const LABEL = { admitted: 'Admitted', duplicate: 'Already scanned', invalid: 'Invalid', error: 'Error' };
+function renderMine() {
+  const items = S.mine.filter(m => m.status !== 'error');
+  $('#mine').innerHTML = items.length ? items.map(m => `<li class="${esc(m.status)}"><span class="t">${esc(fmtTime(m.at))}</span><span><div class="n">${esc(m.name)}</div><div class="o">${esc(m.office)}</div></span><span class="chip ${esc(m.status)}">${esc(LABEL[m.status])}</span></li>`).join('')
+    : '<li class="empty">No scans yet on this device.</li>';
+}
+
+// ---------- sounds ----------
+let actx = null;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
+function beep(kind) {
+  try { navigator.vibrate?.(kind === 'ok' ? 120 : [200, 80, 200, 80, 200]); } catch {}
+  if (!actx) return;
+  const tones = kind === 'ok' ? [[880, 0, .12], [1320, .14, .16]] : kind === 'warn' ? [[440, 0, .2], [440, .28, .2], [440, .56, .2]] : [[200, 0, .5]];
+  for (const [f, t, d] of tones) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = kind === 'bad' ? 'sawtooth' : 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, actx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(.35, actx.currentTime + t + .02);
+    g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + t + d);
+    o.connect(g).connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + d + .05);
+  }
+}
+
+// ---------- log & tallies ----------
+let logTimer = 0;
+async function refreshLog() {
+  clearTimeout(logTimer);
+  try {
+    const d = await api('/api/log');
+    S.log = d;
+    $('#tAdm').textContent = d.admitted; $('#tTot').textContent = d.totalGuests; $('#tDup').textContent = d.duplicates;
+    $('#meter').style.width = d.totalGuests ? Math.min(100, d.admitted / d.totalGuests * 100) + '%' : '0';
+    $('#sAdm').textContent = d.admitted; $('#sLeft').textContent = Math.max(0, d.totalGuests - d.admitted);
+    $('#sDup').textContent = d.duplicates; $('#sInv').textContent = d.invalid;
+    $('#logStamp').textContent = 'Updated ' + new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    const cls = { ADMITTED: 'admitted', 'ALREADY SCANNED': 'duplicate', INVALID: 'invalid' };
+    $('#logBody').innerHTML = d.recent.length ? d.recent.map(r => `<tr>
+      <td class="num" data-l="Time">${esc(fmtTime(r.at, true))}</td><td class="num" data-l="Pass">${esc(r.passId)}</td>
+      <td data-l="Name">${esc(r.name || '—')}</td><td data-l="Office">${esc(r.office || '—')}</td><td data-l="Gate">${esc(r.gate)}</td>
+      <td data-l="Result"><span class="chip ${cls[r.result] || ''}">${esc(r.result)}</span></td></tr>`).join('')
+      : '<tr><td colspan="6" class="muted">No scans recorded yet. They will appear here from every gate.</td></tr>';
+  } catch (e) {
+    if (e.status === 401) return showLogin('Sign in again.');
+    $('#logStamp').textContent = 'Offline: ' + e.message;
+  }
+  if (!$('#app').hidden) logTimer = setTimeout(refreshLog, 15000);
+}
+
+$('#logCsv').addEventListener('click', () => {
+  const rows = (S.log?.recent || []).slice().reverse();
+  download('yep2026-scans.csv', toCsv([['Time', 'PassID', 'Name', 'Office', 'Gate', 'Result'], ...rows.map(r => [r.at, r.passId, r.name, r.office, r.gate, r.result])]));
+});
+
+// ---------- guests ----------
+async function loadGuests() {
+  try {
+    const d = await api('/api/guests');
+    S.guests = d.guests;
+    renderGuests();
+  } catch (e) {
+    $('#gBody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.status === 401 ? 'Admin PIN required to manage guests.' : e.message)}</td></tr>`;
+  }
+}
+
+function renderGuests() {
+  const q = $('#gSearch').value.trim().toLowerCase();
+  const list = S.guests.filter(g => !q || (g.passId + ' ' + g.name + ' ' + g.office + ' ' + g.category).toLowerCase().includes(q));
+  const inCount = S.guests.filter(g => g.admittedAt).length;
+  $('#gCount').textContent = `${S.guests.length} · ${inCount} in`;
+  $('#gBody').innerHTML = list.length ? list.map(g => `<tr>
+    <td data-l="Select"><input type="checkbox" class="sel" value="${esc(g.passId)}" aria-label="Select ${esc(g.name)}"></td>
+    <td class="num" data-l="Pass">${esc(g.passId)}</td>
+    <td data-l="Name"><b>${esc(g.name)}</b><br><span class="muted">${esc(g.category)}</span></td>
+    <td data-l="Office">${esc(g.office || '—')}</td>
+    <td data-l="Status">${g.admittedAt ? `<span class="chip admitted">In ${esc(fmtTime(g.admittedAt))}</span> <span class="muted">${esc(g.gate)}</span>` : '<span class="chip">Not yet</span>'}</td>
+    <td data-l="Pass"><button class="mini" data-pass="${esc(g.passId)}" type="button">View pass</button></td></tr>`).join('')
+    : `<tr><td colspan="6" class="muted">${S.guests.length ? 'No guest matches that search.' : 'No guests yet. Add the names submitted to the MHRMO to create their gate passes.'}</td></tr>`;
+}
+$('#gSearch').addEventListener('input', renderGuests);
+$('#selAll').addEventListener('change', e => $$('.sel').forEach(c => { c.checked = e.target.checked; }));
+$('#gBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-pass]');
+  if (b) openPass(S.guests.find(g => g.passId === b.dataset.pass));
+});
+
+async function createGuests(list) {
+  $('#addMsg').textContent = 'Saving to Google Sheet…';
+  try {
+    const d = await api('/api/guests', { method: 'POST', body: { guests: list } });
+    $('#addMsg').textContent = `Created ${d.created.length} pass${d.created.length === 1 ? '' : 'es'}: ` + d.created.map(g => g.passId + ' ' + g.name).join(', ');
+    await loadGuests();
+    return d.created;
+  } catch (e) { $('#addMsg').textContent = 'Not saved: ' + e.message; return []; }
+}
+
+$('#addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const made = await createGuests([{ name: $('#gName').value, office: $('#gOffice').value, category: $('#gCat').value }]);
+  if (made.length) { $('#gName').value = ''; $('#gName').focus(); openPass(made[0]); }
+});
+
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(s => s.trim())).filter(r => r[0] && !/^name$/i.test(r[0]));
+}
+
+$('#csvFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (f) $('#bulk').value = (await f.text()).trim();
+});
+$('#bulkBtn').addEventListener('click', async () => {
+  const rows = parseCsv($('#bulk').value);
+  if (!rows.length) { $('#addMsg').textContent = 'Nothing to add yet.'; return; }
+  const made = await createGuests(rows.map(r => ({ name: r[0], office: r[1] || '', category: r[2] || 'Guest' })));
+  if (made.length) { $('#bulk').value = ''; $('#csvFile').value = ''; }
+});
+
+$('#guestCsv').addEventListener('click', () => download('yep2026-guest-list.csv',
+  toCsv([['PassID', 'Name', 'Office', 'Category', 'QR Code', 'Admitted At', 'Gate'], ...S.guests.map(g => [g.passId, g.name, g.office, g.category, g.code, g.admittedAt, g.gate])])));
+
+// ---------- QR helpers ----------
+function makeQr(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text, /^[0-9A-Z $%*+\-./:]+$/.test(text) ? 'Alphanumeric' : 'Byte');
+  qr.make();
+  return qr;
+}
+
+// ---------- pass image ----------
+const imgs = {};
+function loadImg(src) {
+  return imgs[src] || (imgs[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }));
+}
+function wrap(ctx, text, maxW) {
+  const words = String(text).split(/\s+/); const lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line);
+  return lines;
+}
+
+let currentPass = null;
+async function openPass(g) {
+  if (!g) return;
+  currentPass = g;
+  $('#passDlg').hidden = false;
+  await drawPass($('#passCanvas'), g);
+}
+
+async function drawPass(cv, g) {
+  const ctx = cv.getContext('2d'); const W = cv.width, H = cv.height;
+  try { await Promise.all(['800 40px Montserrat', '600 40px Oswald', '40px "Archivo Black"'].map(f => document.fonts.load(f))); } catch {}
+  const [head, seal] = await Promise.all([loadImg('img/letterhead.png'), loadImg('img/seal.png')]);
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const hh = Math.round(W * head.height / head.width);
+  ctx.drawImage(head, 0, 0, W, hh);
+  // red banner
+  let y = hh + 6;
+  ctx.fillStyle = '#E7221A'; ctx.fillRect(0, y, W, 96);
+  ctx.fillStyle = '#fff'; ctx.font = '600 50px Oswald'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('YEAR-END PARTY 2026 · GATE PASS', W / 2, y + 50);
+  y += 96;
+  // seal watermark
+  ctx.globalAlpha = .07; ctx.drawImage(seal, W / 2 - 380, y + 40, 760, 760); ctx.globalAlpha = 1;
+  // QR
+  const qr = makeQr(g.code); const n = qr.getModuleCount();
+  const size = 600, cell = Math.floor(size / (n + 4)), qs = cell * (n + 4), qx = (W - qs) / 2, qy = y + 50;
+  ctx.fillStyle = '#fff'; ctx.fillRect(qx, qy, qs, qs);
+  ctx.strokeStyle = '#470BC6'; ctx.lineWidth = 8; ctx.strokeRect(qx - 14, qy - 14, qs + 28, qs + 28);
+  ctx.fillStyle = '#111';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(qx + (c + 2) * cell, qy + (r + 2) * cell, cell, cell);
+  y = qy + qs + 60;
+  // name & office
+  ctx.fillStyle = '#111'; ctx.font = '800 62px Montserrat';
+  for (const l of wrap(ctx, g.name, W - 120).slice(0, 2)) { y += 62; ctx.fillText(l, W / 2, y); }
+  ctx.font = '500 36px Montserrat'; ctx.fillStyle = '#444';
+  for (const l of wrap(ctx, g.office || g.category, W - 140).slice(0, 2)) { y += 48; ctx.fillText(l, W / 2, y); }
+  y += 40;
+  ctx.font = '600 32px Oswald'; ctx.fillStyle = '#BC202E';
+  ctx.fillText(`PASS NO. ${g.passId} · ${String(g.category || 'Guest').toUpperCase()}`, W / 2, y);
+  // details band
+  const by = H - 270;
+  ctx.fillStyle = '#D9D9D9'; ctx.fillRect(0, by, W, 190);
+  ctx.fillStyle = '#BC202E'; ctx.beginPath(); ctx.moveTo(0, by); ctx.lineTo(70, by); ctx.lineTo(30, by + 190); ctx.lineTo(0, by + 190); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(W, by); ctx.lineTo(W - 30, by); ctx.lineTo(W - 70, by + 190); ctx.lineTo(W, by + 190); ctx.fill();
+  ctx.fillStyle = '#111'; ctx.font = '700 34px Montserrat';
+  ctx.fillText(EVENT.when, W / 2, by + 48);
+  ctx.font = '500 30px Montserrat';
+  ctx.fillText(EVENT.where, W / 2, by + 95);
+  ctx.font = '500 26px Montserrat';
+  ctx.fillText('Dress code: ' + EVENT.dress, W / 2, by + 140, W - 160);
+  ctx.fillStyle = '#3104D9'; ctx.fillRect(0, H - 60, W, 12);
+  ctx.fillStyle = '#555'; ctx.font = '500 24px Montserrat';
+  ctx.fillText('Valid for one entry. Present this QR code at the gate. Do not share.', W / 2, H - 25);
+}
+
+$('#passClose').addEventListener('click', () => { $('#passDlg').hidden = true; });
+$('#passDlg').addEventListener('click', e => { if (e.target.id === 'passDlg') $('#passDlg').hidden = true; });
+$('#passSave').addEventListener('click', () => {
+  const g = currentPass;
+  $('#passCanvas').toBlob(b => saveBlob(b, `YEP2026-Pass-${g.passId}-${g.name.replace(/[^\w]+/g, '_')}.png`), 'image/png');
+});
+
+// ---------- print sheet ----------
+function printPasses(list) {
+  if (!list.length) { $('#addMsg').textContent = 'Select at least one guest to print.'; return; }
+  $('#printArea').innerHTML = list.map(g => `<div class="pp">
+    <img class="pp-head" src="img/letterhead.png" alt="">
+    <div class="pp-band">Year-End Party 2026 · Gate Pass</div>
+    <div class="pp-body">${makeQr(g.code).createSvgTag({ cellSize: 4, margin: 2, scalable: true })}
+      <div><p class="pp-name">${esc(g.name)}</p><p class="pp-off">${esc(g.office || g.category)}</p>
+      <p class="pp-meta">${esc(EVENT.when)}<br>${esc(EVENT.where)}<br>Dress code: ${esc(EVENT.dress)}</p>
+      <p class="pp-no">PASS NO. ${esc(g.passId)} · ${esc(g.category)}</p></div></div>
+    <div class="pp-stripe"></div></div>`).join('');
+  loadImg('img/letterhead.png').finally(() => setTimeout(() => window.print(), 150));
+}
+$('#printAll').addEventListener('click', () => printPasses(S.guests));
+$('#printSel').addEventListener('click', () => { const ids = new Set($$('.sel:checked').map(c => c.value)); printPasses(S.guests.filter(g => ids.has(g.passId))); });
+
+// ---------- files ----------
+function toCsv(rows) { return rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); }
+function download(name, text) { saveBlob(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }), name); }
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ---------- boot ----------
+if (S.pin && S.gate) signIn(S.pin, S.gate).catch(() => showLogin());
+else showLogin();
+}

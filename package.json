@@ -1,0 +1,19 @@
+{
+  "name": "lgu-asuncion-gatepass",
+  "version": "1.0.0",
+  "description": "QR gate pass scanner for the LGU Asuncion Year-End Party 2026 (Vercel + Google Sheets)",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "test": "node scripts/test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "google-auth-library": "^9.15.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  }
+}

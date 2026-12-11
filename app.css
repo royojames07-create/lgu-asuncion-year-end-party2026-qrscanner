@@ -1,0 +1,194 @@
+/* VOICE   municipal event, working tool used at the gate at night
+   IDEA    the Office of the Mayor letterhead: violet hairlines, red trapezoid holding the seal, grey band, slanted red banner
+   PICTURE the camera viewfinder set inside a round seal-like medallion, and a full-screen verdict card
+   COLOUR  white ground, black ink, LGU red, deep red, violet stripe, letterhead grey; seal gold and wreath green for verdicts
+   TYPE    Archivo Black (letterhead's wide heavy caps) + Oswald (banner) + Montserrat (footer/body)
+   LAYOUT  laptop: viewfinder left, tally + feed right. phone: viewfinder first, then manual entry, then feed */
+
+:root{
+  --red:#E7221A;--red2:#CE2A23;--deep:#BC202E;--violet:#470BC6;--violet2:#3104D9;
+  --grey:#D9D9D9;--grey2:#EEEEEC;--ink:#111;--muted:#5d5d63;--bg:#fff;--card:#fff;--line:#d8d8dc;
+  --gold:#F2C40F;--green:#1E8E3E;--green2:#2BAA4A;
+  --gut:max(4vw,16px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121014;--card:#1c1a1f;--ink:#f4f2f5;--muted:#aaa6b0;--line:#38343d;--grey:#2a272e;--grey2:#221f26}}
+:root[data-theme=dark]{--bg:#121014;--card:#1c1a1f;--ink:#f4f2f5;--muted:#aaa6b0;--line:#38343d;--grey:#2a272e;--grey2:#221f26}
+
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip;min-height:100svh;display:flex;flex-direction:column}
+main,.login{flex:1}
+img{max-width:100%}
+[hidden]{display:none!important}
+.wrap{padding-left:max(var(--gut),env(safe-area-inset-left,0px));padding-right:max(var(--gut),env(safe-area-inset-right,0px));max-width:1320px;margin-inline:auto;width:100%}
+.muted{color:var(--muted)}
+.err{color:var(--red);font-weight:600}
+h1,h2{margin:0}
+code{font-size:.9em;background:var(--grey2);padding:1px 5px;border-radius:4px}
+
+/* letterhead */
+.lh{background:#fff;color:#111;position:relative;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
+.lh-stripe{height:6px;background:linear-gradient(90deg,var(--violet2),var(--violet));margin-top:10px}
+.lh-stripe.thin{height:4px;margin:0 0 6px}
+.lh-row{display:flex;align-items:center;gap:clamp(12px,3vw,32px);background:linear-gradient(90deg,#fff 0 18%,#e3e2dc 30%,#d9d8d2);padding:0 var(--gut);position:relative}
+.lh-seal{background:var(--red2);clip-path:polygon(0 0,100% 0,82% 100%,18% 100%);padding:10px clamp(28px,4vw,48px) 14px;margin-left:clamp(0px,3vw,60px)}
+.lh-seal img{width:clamp(64px,9vw,104px);display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.lh-text{padding-block:10px}
+.lh-small{margin:0;font:600 clamp(11px,1.4vw,15px)/1.2 Montserrat,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.lh-big{margin:4px 0 0;font:clamp(18px,3.4vw,40px)/1 "Archivo Black",Impact,sans-serif;text-transform:uppercase;letter-spacing:.08em}
+.lh-banner{background:var(--red);color:#fff;margin-left:clamp(40px,22vw,380px);clip-path:polygon(28px 0,100% 0,100% 100%,0 100%);padding:6px var(--gut) 6px 44px}
+.lh-banner span{font:600 clamp(15px,2.2vw,26px)/1.2 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.1em}
+@media (max-width:600px){.lh-seal{margin-left:0;padding:8px 24px 10px}.lh-banner{margin-left:0;clip-path:none;padding-left:var(--gut)}.lh-small{font-size:10px}}
+
+/* buttons & inputs */
+.btn{font:700 15px/1 Montserrat,sans-serif;border:0;border-radius:8px;padding:13px 18px;min-height:46px;cursor:pointer;color:#fff;background:var(--ink);transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(1px)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.btn.red{background:var(--red)}
+.btn.dark{background:#1b1b1f}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.big{width:100%;font-size:17px;min-height:54px}
+.link{background:none;border:0;color:var(--red);font:600 14px Montserrat,sans-serif;cursor:pointer;padding:4px}
+input,select,textarea{font:16px Montserrat,sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:11px 12px;width:100%}
+textarea{resize:vertical}
+label{font-weight:600;font-size:14px;display:block;margin:14px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>input{flex:1 1 200px}
+
+/* login */
+.login{display:grid;place-items:center;padding-block:40px}
+.login-card{max-width:440px;width:100%;text-align:left}
+.login-seal{width:84px;display:block;margin-bottom:12px}
+.login-card h1{font:34px/1.05 "Archivo Black",sans-serif;letter-spacing:-.01em}
+.login-card .btn{margin-top:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+
+/* tabs */
+.tabs{display:flex;gap:4px;align-items:center;border-bottom:2px solid var(--grey);margin-top:14px;flex-wrap:wrap}
+.tabs [role=tab]{font:600 17px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;background:none;border:0;padding:12px 14px;color:var(--muted);cursor:pointer;border-bottom:4px solid transparent;margin-bottom:-2px}
+.tabs [role=tab][aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.who{margin-left:auto;font-size:14px;display:flex;align-items:center;gap:6px}
+.who b{background:var(--violet);color:#fff;padding:3px 10px;border-radius:99px;font-size:13px}
+.tab{padding-block:22px 40px}
+
+/* scanner */
+.scan{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.viewer{display:flex;flex-direction:column;align-items:center;gap:16px}
+.medal{position:relative;width:min(calc(100% - 40px),520px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#0d0b10;
+  box-shadow:0 0 0 10px var(--red),0 0 0 14px #fff,0 0 0 18px var(--violet);margin:18px}
+.medal video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.aim{position:absolute;inset:24%;pointer-events:none}
+.aim i{position:absolute;width:22%;height:22%;border:5px solid var(--gold)}
+.aim i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:10px}
+.aim i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:10px}
+.aim i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:10px}
+.aim i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:10px}
+.scanning .aim::after{content:"";position:absolute;left:4%;right:4%;height:3px;background:var(--red);box-shadow:0 0 12px var(--red);animation:sweep 1.8s ease-in-out infinite alternate}
+@keyframes sweep{from{top:6%}to{top:94%}}
+@media (prefers-reduced-motion:reduce){.scanning .aim::after{animation:none;top:50%}}
+.cam-msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;color:#fff;padding:18%;background:radial-gradient(circle,#2a0f12,#0d0b10)}
+.cam-msg img{width:38%;margin-bottom:12px;opacity:.95}
+.cam-msg p{margin:0;font-size:15px}
+.cam-ctrl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.manual{width:min(100%,520px)}
+.manual input{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase}
+
+.side h2,.h{font:600 20px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 10px}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--grey);border-radius:12px;overflow:hidden}
+.tally div{background:var(--card);padding:14px 12px}
+.tally b{display:block;font:clamp(28px,4vw,42px)/1 "Archivo Black",sans-serif;font-variant-numeric:tabular-nums}
+.tally div:first-child b{color:var(--green)}
+.tally span{font-size:13px;color:var(--muted);font-weight:600}
+.meter{height:10px;background:var(--grey);border-radius:99px;margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--green2));transition:width .4s}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.feed li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--grey2);border-left:6px solid var(--muted)}
+.feed li.admitted{border-color:var(--green)}.feed li.duplicate{border-color:var(--gold)}.feed li.invalid{border-color:var(--red)}
+.feed li.empty{display:block;border:0;color:var(--muted)}
+.feed .t{font:600 14px Oswald,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.feed .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed .o{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font:700 12px Montserrat,sans-serif;padding:4px 8px;border-radius:99px;white-space:nowrap;background:var(--grey);color:var(--ink)}
+.chip.admitted{background:var(--green);color:#fff}.chip.duplicate{background:var(--gold);color:#111}.chip.invalid{background:var(--red);color:#fff}
+
+@media (max-width:860px){.scan{grid-template-columns:minmax(0,1fr)}.medal{width:min(calc(100% - 40px),440px)}}
+
+/* log */
+.head-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin:8px 0 20px}
+.stat{border-radius:12px;padding:16px;background:var(--grey2);border-top:6px solid var(--muted)}
+.stat b{display:block;font:clamp(32px,5vw,52px)/1 "Archivo Black",sans-serif;font-variant-numeric:tabular-nums}
+.stat span{font-weight:600;color:var(--muted);font-size:14px}
+.stat.green{border-color:var(--green)}.stat.gold{border-color:var(--gold)}.stat.red{border-color:var(--red)}
+.scroll{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:2px solid var(--ink);padding:8px}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+@media (max-width:640px){
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 2px;text-align:right}
+  .stack td::before{content:attr(data-l);font-weight:600;color:var(--muted);text-align:left}
+}
+
+/* guests */
+.g-grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.g-grid h2{font:600 22px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.form .btn{margin-top:18px;width:100%}
+.bulk{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}
+.bulk summary{font-weight:700;cursor:pointer;padding:6px 0}
+.bulk .row{margin-top:10px}
+.bulk input[type=file]{border:0;padding:6px 0;font-size:14px}
+.list-card #gSearch{margin:12px 0}
+.mini{font:600 13px Montserrat,sans-serif;padding:7px 10px;border-radius:7px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+@media (max-width:900px){.g-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* verdict overlay */
+.result{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) var(--gut) max(20px,env(safe-area-inset-bottom));color:#fff;
+  background:var(--rbg,#333)}
+.result.admitted{--rbg:radial-gradient(circle at 50% 30%,var(--green2),#0d5c27)}
+.result.duplicate{--rbg:repeating-linear-gradient(-45deg,#F2C40F 0 34px,#e5b400 34px 68px);color:#111}
+.result.invalid{--rbg:radial-gradient(circle at 50% 30%,var(--red),#7a0f16)}
+.result.error{--rbg:#2b2830}
+.r-card{width:min(100%,640px);text-align:center;animation:pop .22s ease-out}
+.result.duplicate .r-card{background:#fff;border-radius:18px;padding:28px 22px;box-shadow:0 0 0 8px #111}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
+.r-top{display:flex;align-items:center;justify-content:center;gap:12px;font:600 16px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.12em}
+.r-top img{width:56px}
+.r-card h1{font:clamp(40px,9vw,84px)/1 "Archivo Black",sans-serif;text-transform:uppercase;margin:18px 0 12px;letter-spacing:-.01em}
+.r-name{font:800 clamp(24px,5vw,40px)/1.15 Montserrat,sans-serif;margin:0}
+.r-office{font-size:clamp(16px,2.6vw,20px);margin:6px 0 0;opacity:.9}
+.r-detail{font-size:17px;font-weight:600;margin:18px auto 0;max-width:30em}
+.r-btn{margin-top:26px;background:#fff;color:#111;min-width:220px;font-size:18px;min-height:56px}
+.result.duplicate .r-btn{background:#111;color:#fff}
+.r-timer{height:5px;background:rgba(255,255,255,.25);border-radius:9px;margin:18px auto 0;width:220px;overflow:hidden}
+.r-timer i{display:block;height:100%;background:#fff;width:100%}
+.result.duplicate .r-timer,.result.invalid .r-timer{visibility:hidden}
+
+/* pass dialog */
+.dlg{position:fixed;inset:0;z-index:40;background:rgba(10,8,12,.72);display:grid;place-items:center;padding:20px var(--gut)}
+.dlg-box{background:var(--card);border-radius:14px;padding:16px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;align-items:center}
+.dlg canvas{width:min(100%,420px);height:auto;border-radius:8px;box-shadow:0 0 0 1px var(--line)}
+
+/* footer */
+.lf{background:var(--grey);color:var(--ink);font-size:13px;font-weight:600;border-top:6px solid var(--deep);padding-bottom:env(safe-area-inset-bottom,0px)}
+.lf-row{display:flex;gap:8px 28px;flex-wrap:wrap;justify-content:space-between;padding-block:12px}
+
+/* print */
+.print-area{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  body>*:not(.print-area){display:none!important}
+  .print-area{display:grid!important;grid-template-columns:1fr 1fr;gap:6mm}
+  .pp{break-inside:avoid;border:1px solid #999;border-radius:3mm;overflow:hidden;color:#111;background:#fff;font-family:Montserrat,sans-serif}
+  .pp-head{width:100%;display:block}
+  .pp-band{background:#E7221A;color:#fff;font:600 13pt Oswald,sans-serif;text-transform:uppercase;letter-spacing:.08em;padding:1.5mm 4mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pp-body{display:grid;grid-template-columns:38mm 1fr;gap:4mm;padding:4mm;align-items:center}
+  .pp-body svg{width:38mm;height:38mm}
+  .pp-name{font:800 13pt/1.15 Montserrat,sans-serif;margin:0}
+  .pp-off{font-size:9pt;margin:1mm 0 2mm}
+  .pp-meta{font-size:8pt;line-height:1.35;margin:0}
+  .pp-no{font:700 9pt ui-monospace,monospace;margin-top:2mm}
+  .pp-stripe{height:2mm;background:linear-gradient(90deg,#3104D9,#470BC6);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

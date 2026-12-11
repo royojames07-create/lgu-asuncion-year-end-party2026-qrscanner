@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gate pass scanner · LGU Asuncion Year-End Party 2026</title>
+<meta name="description" content="QR gate pass scanner for the LGU Asuncion Year-End Party 2026.">
+<meta name="theme-color" content="#E7221A">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- Letterhead band -->
+<header class="lh">
+  <div class="lh-stripe"></div>
+  <div class="lh-row">
+    <div class="lh-seal"><img src="img/seal.png" alt="Official seal of the Municipality of Asuncion"></div>
+    <div class="lh-text">
+      <p class="lh-small">Republic of the Philippines · Province of Davao del Norte</p>
+      <p class="lh-big">Municipality of Asuncion</p>
+    </div>
+  </div>
+  <div class="lh-banner"><span>Year-End Party 2026 · Gate Pass Scanner</span></div>
+  <div class="lh-stripe thin"></div>
+</header>
+
+<!-- Sign in -->
+<section id="login" class="wrap login" hidden>
+  <form id="loginForm" class="card login-card">
+    <img src="img/seal.png" alt="" class="login-seal">
+    <h1>Gate sign-in</h1>
+    <p class="muted">Friday, December 18, 2026 · 5:00 PM · Asuncion Cultural and Sports Center</p>
+    <label for="gateName">Gate or station name</label>
+    <input id="gateName" required maxlength="40" placeholder="Main Gate" autocomplete="off">
+    <label for="pin">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" required autocomplete="current-password" placeholder="Gate or admin PIN">
+    <p id="loginErr" class="err" hidden></p>
+    <button class="btn red big" type="submit">Start scanning</button>
+  </form>
+</section>
+
+<!-- App -->
+<main id="app" hidden>
+  <nav class="tabs wrap" role="tablist">
+    <button role="tab" data-tab="scan" aria-selected="true">Scan</button>
+    <button role="tab" data-tab="log">Gate log</button>
+    <button role="tab" data-tab="guests" id="tabGuests" hidden>Guests &amp; passes</button>
+    <span class="who"><b id="whoGate"></b> <button class="link" id="signOut" type="button">Sign out</button></span>
+  </nav>
+
+  <!-- Scan -->
+  <section id="tab-scan" class="wrap tab scan">
+    <div class="viewer">
+      <div class="medal">
+        <video id="video" playsinline muted></video>
+        <div class="aim"><i></i><i></i><i></i><i></i></div>
+        <div id="camMsg" class="cam-msg">
+          <img src="img/seal.png" alt="">
+          <p>Tap <b>Start camera</b> and point it at a gate pass QR code.</p>
+        </div>
+      </div>
+      <div class="cam-ctrl">
+        <button class="btn red" id="camBtn" type="button">Start camera</button>
+        <button class="btn ghost" id="flipBtn" type="button" hidden>Switch camera</button>
+        <button class="btn ghost" id="torchBtn" type="button" hidden>Flashlight</button>
+      </div>
+      <form id="manualForm" class="manual">
+        <label for="manual">Handheld scanner or typed code</label>
+        <div class="row">
+          <input id="manual" autocomplete="off" placeholder="ASN26-0001-XXXXXXXXXX" spellcheck="false">
+          <button class="btn dark" type="submit">Check</button>
+        </div>
+      </form>
+    </div>
+    <aside class="side">
+      <div class="tally">
+        <div><b id="tAdm">0</b><span>admitted</span></div>
+        <div><b id="tTot">0</b><span>on guest list</span></div>
+        <div><b id="tDup">0</b><span>repeat scans</span></div>
+      </div>
+      <div class="meter"><i id="meter"></i></div>
+      <h2>Scanned at this gate</h2>
+      <ol id="mine" class="feed"><li class="empty">No scans yet on this device.</li></ol>
+    </aside>
+  </section>
+
+  <!-- Log -->
+  <section id="tab-log" class="wrap tab" hidden>
+    <div class="head-row">
+      <h2 class="h">All gates</h2>
+      <div class="actions"><span class="muted" id="logStamp"></span><button class="btn ghost" id="logCsv" type="button">Download CSV</button></div>
+    </div>
+    <div class="stats">
+      <div class="stat green"><b id="sAdm">0</b><span>admitted</span></div>
+      <div class="stat"><b id="sLeft">0</b><span>still expected</span></div>
+      <div class="stat gold"><b id="sDup">0</b><span>already-scanned attempts</span></div>
+      <div class="stat red"><b id="sInv">0</b><span>invalid codes</span></div>
+    </div>
+    <div class="scroll">
+      <table class="tbl stack">
+        <thead><tr><th>Time</th><th>Pass</th><th>Name</th><th>Office</th><th>Gate</th><th>Result</th></tr></thead>
+        <tbody id="logBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Guests -->
+  <section id="tab-guests" class="wrap tab" hidden>
+    <div class="g-grid">
+      <div class="card">
+        <h2>Add a guest</h2>
+        <form id="addForm" class="form">
+          <label for="gName">Full name</label>
+          <input id="gName" required maxlength="120" placeholder="PMAJ Delia P. Gesultura">
+          <label for="gOffice">Office or agency</label>
+          <input id="gOffice" maxlength="160" placeholder="Asuncion Municipal Police Station">
+          <label for="gCat">Category</label>
+          <select id="gCat">
+            <option>Partner agency head</option>
+            <option>Partner agency personnel</option>
+            <option>LGU employee</option>
+            <option>Guest</option>
+          </select>
+          <button class="btn red" type="submit">Create pass</button>
+        </form>
+        <details class="bulk">
+          <summary>Add many at once</summary>
+          <p class="muted">One guest per line: <code>Name, Office, Category</code>. You can also pick a .csv file.</p>
+          <textarea id="bulk" rows="6" placeholder="Brando Agduma, Asuncion Fire Station, Partner agency head&#10;Juan Dela Cruz, Asuncion Fire Station, Partner agency personnel"></textarea>
+          <div class="row">
+            <input type="file" id="csvFile" accept=".csv,text/csv,text/plain">
+            <button class="btn dark" id="bulkBtn" type="button">Create passes</button>
+          </div>
+        </details>
+        <p id="addMsg" class="muted"></p>
+      </div>
+      <div class="card list-card">
+        <div class="head-row">
+          <h2>Guest list <span class="muted" id="gCount"></span></h2>
+          <div class="actions">
+            <button class="btn ghost" id="printSel" type="button">Print selected</button>
+            <button class="btn ghost" id="printAll" type="button">Print all</button>
+            <button class="btn ghost" id="guestCsv" type="button">CSV</button>
+          </div>
+        </div>
+        <input id="gSearch" type="search" placeholder="Search name, office or pass no.">
+        <div class="scroll">
+          <table class="tbl stack">
+            <thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all"></th><th>Pass</th><th>Name</th><th>Office</th><th>Status</th><th></th></tr></thead>
+            <tbody id="gBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Result overlay -->
+<div id="result" class="result" hidden role="alertdialog" aria-live="assertive">
+  <div class="r-card">
+    <div class="r-top"><img src="img/seal.png" alt=""><span id="rKicker"></span></div>
+    <h1 id="rTitle"></h1>
+    <p id="rName" class="r-name"></p>
+    <p id="rOffice" class="r-office"></p>
+    <p id="rDetail" class="r-detail"></p>
+    <button class="btn r-btn" id="rClose" type="button">Scan next</button>
+    <div class="r-timer"><i id="rTimer"></i></div>
+  </div>
+</div>
+
+<!-- Pass preview dialog -->
+<div id="passDlg" class="dlg" hidden>
+  <div class="dlg-box">
+    <canvas id="passCanvas" width="1080" height="1500"></canvas>
+    <div class="row">
+      <button class="btn red" id="passSave" type="button">Save image</button>
+      <button class="btn ghost" id="passClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print sheet (only visible when printing) -->
+<div id="printArea" class="print-area"></div>
+
+<footer class="lf">
+  <div class="wrap lf-row">
+    <span>Purok 4, Nat'l Highway, Cambanogoy, Asuncion, Davao del Norte</span>
+    <span>lguasuncionweb@gmail.com</span>
+    <span>Tel. 807-2675</span>
+  </div>
+</footer>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js" defer></script>
+<script src="app.js"></script>
+</body>
+</html>
