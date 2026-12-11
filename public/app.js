@@ -59,6 +59,7 @@ function showApp() {
   $('#login').hidden = true; $('#app').hidden = false;
   $('#whoGate').textContent = S.gate;
   $('#tabGuests').hidden = !S.admin;
+  $('#logClear').hidden = !S.admin;
   try { S.mine = JSON.parse(store.get('yep.mine.' + S.gate) || '[]'); } catch { S.mine = []; }
   renderMine();
   selectTab('scan');
@@ -285,6 +286,16 @@ async function refreshLog() {
   try {
     const d = await api('/api/log');
     S.log = d;
+    // A cleared log also clears this device's "Scanned at this gate" list.
+    if (d.clearedAt && String(d.clearedAt) !== store.get('yep.cleared')) {
+      const keep = S.mine.filter(m => new Date(m.at).getTime() > d.clearedAt);
+      if (keep.length !== S.mine.length) {
+        S.mine = keep;
+        store.set('yep.mine.' + S.gate, JSON.stringify(S.mine));
+        renderMine();
+      }
+      store.set('yep.cleared', String(d.clearedAt));
+    }
     $('#tAdm').textContent = d.admitted; $('#tTot').textContent = d.totalGuests; $('#tDup').textContent = d.duplicates;
     $('#meter').style.width = d.totalGuests ? Math.min(100, d.admitted / d.totalGuests * 100) + '%' : '0';
     $('#sAdm').textContent = d.admitted; $('#sLeft').textContent = Math.max(0, d.totalGuests - d.admitted);
@@ -302,9 +313,21 @@ async function refreshLog() {
   if (!$('#app').hidden) logTimer = setTimeout(refreshLog, 15000);
 }
 
-$('#logCsv').addEventListener('click', () => {
-  const rows = (S.log?.recent || []).slice().reverse();
-  download('yep2026-scans.csv', toCsv([['Time', 'PassID', 'Name', 'Office', 'Gate', 'Result'], ...rows.map(r => [r.at, r.passId, r.name, r.office, r.gate, r.result])]));
+$('#logClear').addEventListener('click', async () => {
+  const n = S.log ? S.log.admitted + S.log.duplicates + S.log.invalid : 0;
+  if (!confirm(`Clear all ${n} scan record${n === 1 ? '' : 's'} from every gate?\n\nUse this after a test run. Every guest can be admitted again, and the counts go back to zero. Download the CSV first if you need a copy.`)) return;
+  try {
+    const d = await api('/api/log', { method: 'POST', body: { action: 'clear' } });
+    await refreshLog();
+    $('#logStamp').textContent = `Cleared ${d.cleared} record${d.cleared === 1 ? '' : 's'}.`;
+  } catch (e) { $('#logStamp').textContent = 'Not cleared: ' + e.message; }
+});
+$('#logCsv').addEventListener('click', async () => {
+  let rows;
+  try { rows = (await api('/api/log?all=1')).scans; }
+  catch (e) { $('#logStamp').textContent = 'Download failed: ' + e.message; return; }
+  const local = at => fmtTime(at, true);
+  download('yep2026-scans.csv', toCsv([['Time (Manila)', 'PassID', 'Name', 'Office', 'Gate', 'Result'], ...rows.map(r => [local(r.at), r.passId, r.name, r.office, r.gate, r.result])]));
 });
 
 // ---------- guests ----------

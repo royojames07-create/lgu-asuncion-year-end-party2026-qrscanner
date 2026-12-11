@@ -41,5 +41,13 @@ const core = require('../lib/core');
   assert.equal(r.status, 'admitted'); assert.equal(r.guest.name, 'Fresh Guest');
   const s2 = await core.summary();
   assert.deepEqual([s2.totalGuests, s2.admitted, s2.invalid], [1, 1, 1]);
+  // clearing the log lets the same pass be admitted again, and archives the old rows
+  assert.equal(await core.clearLog(), 2);
+  const s3 = await core.summary();
+  assert.deepEqual([s3.admitted, s3.invalid, s3.recent.length], [0, 0, 0]);
+  assert.ok(s3.clearedAt > 0);
+  r = await core.scan(fresh[0].code, 'Main Gate');
+  assert.equal(r.status, 'admitted');
+  assert.equal((await core.allScans()).length, 1);
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
