@@ -27,5 +27,19 @@ const core = require('../lib/core');
   assert.equal(r.reason, 'not_on_list');
   const again = await core.addGuests([{ name: 'New Guest' }]);
   assert.equal(again[0].passId, '0003');
+  // numbering reset: refused while guests exist
+  await assert.rejects(core.resetNumbering(), /Delete every guest/);
+  const all = await core.listGuests();
+  await core.deleteGuests(all.map(g => g.passId));
+  assert.equal(await core.resetNumbering(), 1);
+  const fresh = await core.addGuests([{ name: 'Fresh Guest' }]);
+  assert.equal(fresh[0].passId, '0001');
+  assert.notEqual(fresh[0].code, made[0].code);
+  r = await core.scan(made[0].code, 'Main Gate'); // old pass 0001 from before the reset
+  assert.equal(r.status, 'invalid'); assert.equal(r.reason, 'bad_signature');
+  r = await core.scan(fresh[0].code, 'Main Gate');
+  assert.equal(r.status, 'admitted'); assert.equal(r.guest.name, 'Fresh Guest');
+  const s2 = await core.summary();
+  assert.deepEqual([s2.totalGuests, s2.admitted, s2.invalid], [1, 1, 1]);
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

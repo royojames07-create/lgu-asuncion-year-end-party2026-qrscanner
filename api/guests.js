@@ -1,4 +1,4 @@
-const { listGuests, addGuests, deleteGuests, summary, pinOk, send, readBody, handler } = require('../lib/core');
+const { listGuests, addGuests, deleteGuests, resetNumbering, summary, pinOk, send, readBody, handler } = require('../lib/core');
 
 const MAX = 1000; // guests per upload
 
@@ -13,6 +13,10 @@ module.exports = handler(async (req, res) => {
 
   if (req.method === 'POST') {
     const body = await readBody(req);
+    if (body.action === 'reset_numbering') {
+      try { return send(res, 200, { series: await resetNumbering() }); }
+      catch (e) { if (e.code === 'guests_exist') return send(res, 409, { error: 'guests_exist', message: e.message }); throw e; }
+    }
     const list = Array.isArray(body.guests) ? body.guests.slice(0, MAX) : [];
     if (!list.length) return send(res, 400, { error: 'no_guests' });
     if (body.guests.length > MAX) return send(res, 413, { error: 'too_many', message: `Upload at most ${MAX} guests at a time.` });

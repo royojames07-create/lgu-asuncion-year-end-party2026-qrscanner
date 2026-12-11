@@ -331,6 +331,7 @@ function renderGuests() {
     <td data-l="Status">${g.admittedAt ? `<span class="chip admitted">In ${esc(fmtTime(g.admittedAt))}</span> <span class="muted">${esc(g.gate)}</span>` : '<span class="chip">Not yet</span>'}</td>
     <td data-l="Pass"><button class="mini" data-pass="${esc(g.passId)}" type="button">View pass</button></td></tr>`).join('')
     : `<tr><td colspan="6" class="muted">${S.guests.length ? 'No guest matches that search.' : 'No guests yet. Add the names submitted to the MHRMO to create their gate passes.'}</td></tr>`;
+  $('#resetNo').hidden = S.guests.length > 0;
 }
 $('#gSearch').addEventListener('input', renderGuests);
 $('#selAll').addEventListener('change', e => $$('.sel').forEach(c => { c.checked = e.target.checked; }));
@@ -517,10 +518,18 @@ $('#delSel').addEventListener('click', async () => {
   if (!confirm(`Delete ${ids.length} guest${ids.length === 1 ? '' : 's'}? Their QR codes will stop working.` + (admitted ? `\n\n${admitted} of them already entered the venue.` : ''))) return;
   try {
     const d = await api('/api/guests', { method: 'DELETE', body: { passIds: ids } });
-    $('#addMsg').textContent = `Deleted ${d.deleted} guest${d.deleted === 1 ? '' : 's'}.`;
     $('#selAll').checked = false;
     await loadGuests();
+    $('#addMsg').textContent = `Deleted ${d.deleted} guest${d.deleted === 1 ? '' : 's'}.` + (S.guests.length ? '' : ' The list is empty, so you can now reset pass numbers to start again at 0001.');
   } catch (e) { $('#addMsg').textContent = 'Not deleted: ' + e.message; }
+});
+$('#resetNo').addEventListener('click', async () => {
+  if (!confirm('Start pass numbers again at 0001?\n\nEvery QR code made before now will stop working, and the scan log will be cleared (an archive copy is kept in the database). Only do this before passes are sent out.')) return;
+  try {
+    await api('/api/guests', { method: 'POST', body: { action: 'reset_numbering' } });
+    $('#addMsg').textContent = 'Pass numbers reset. The next guest you add gets pass no. 0001.';
+    await loadGuests(); refreshLog();
+  } catch (e) { $('#addMsg').textContent = 'Not reset: ' + e.message; }
 });
 $('#printSel').addEventListener('click', () => { const ids = new Set($$('.sel:checked').map(c => c.value)); printPasses(S.guests.filter(g => ids.has(g.passId))); });
 
