@@ -804,17 +804,36 @@ $('#passSave').addEventListener('click', () => {
   $('#passCanvas').toBlob(b => saveBlob(b, `YEP2026-Pass-${g.passId}-${g.name.replace(/[^\w]+/g, '_')}.png`), 'image/png');
 });
 
-// ---------- print sheet ----------
-function printPasses(list) {
+// ---------- print sheet: the same pass image as the download, 4 per page ----------
+let printUrls = [];
+let printing = false;
+async function printPasses(list) {
   if (!list.length) { $('#addMsg').textContent = 'Select at least one guest to print.'; return; }
-  $('#printArea').innerHTML = list.map(g => `<div class="pp">
-    <div class="pp-top"><div><p class="pp-k">Municipality of Asuncion</p><p class="pp-t">Year-End Party 2026</p></div><span class="pp-tag">Gate pass</span></div>
-    <div class="pp-body">${makeQr(g.code).createSvgTag({ cellSize: 4, margin: 1, scalable: true })}
-      <div><p class="pp-name">${esc(g.name)}</p><p class="pp-off">${esc(g.office || g.category)}</p>
-      <p class="pp-meta"><b>${esc(EVENT.when)}</b><br>${esc(EVENT.where)}<br>Dress code: ${esc(EVENT.dress)}</p>
-      <p class="pp-no">PASS NO. ${esc(g.passId)} · ${esc(g.category)}</p></div></div>
-    <div class="pp-foot">Valid for one entry · Present this QR code at the gate · Do not share</div></div>`).join('');
-  setTimeout(() => window.print(), 150);
+  if (printing) return;
+  printing = true;
+  const btns = ['#printAll', '#printSel'].map(x => $(x)); btns.forEach(x => x.disabled = true);
+  printUrls.forEach(u => URL.revokeObjectURL(u)); printUrls = [];
+  const cv = document.createElement('canvas'); cv.width = $('#passCanvas').width; cv.height = $('#passCanvas').height;
+  try {
+    for (let i = 0; i < list.length; i++) {
+      await drawPass(cv, list[i]);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+      printUrls.push(URL.createObjectURL(blob));
+      if (i % 5 === 0 || i === list.length - 1) $('#addMsg').textContent = `Preparing passes for printing… ${i + 1} of ${list.length}`;
+    }
+    let html = '';
+    for (let i = 0; i < list.length; i += 4) {
+      html += '<div class="pp-page">' + list.slice(i, i + 4).map((g, k) =>
+        `<img class="pp-card" src="${printUrls[i + k]}" alt="Gate pass ${esc(g.passId)}">`).join('') + '</div>';
+    }
+    $('#printArea').innerHTML = html;
+    await Promise.all($$('#printArea img').map(im => im.decode().catch(() => {})));
+    const pages = Math.ceil(list.length / 4);
+    $('#addMsg').textContent = `${list.length} pass${list.length === 1 ? '' : 'es'} on ${pages} page${pages === 1 ? '' : 's'} (4 per page). Print at 100% scale ("Actual size"), then cut along the grey lines.`;
+    window.print();
+  } catch (e) { $('#addMsg').textContent = 'Could not prepare the passes: ' + e.message; }
+  btns.forEach(x => x.disabled = false);
+  printing = false;
 }
 $('#printAll').addEventListener('click', () => printPasses(S.guests));
 $('#delSel').addEventListener('click', async () => {

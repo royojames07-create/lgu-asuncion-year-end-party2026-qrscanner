@@ -8,7 +8,7 @@ It runs on **Vercel**, and a **Neon Postgres** database holds the guest list and
   or **red "Invalid pass"** for a fake, altered or unknown code. Each result also gives a sound and a vibration.
 - **Gate log**: shows live totals and every scan from all gates. You can download it as a CSV file.
 - **Guests & passes** (MHRMO / admin): add guests one at a time or paste/import a CSV, then save each pass as an image
-  (to send by Messenger or email) or print them on A4.
+  (to send by Messenger or email) or print them, 4 passes per page (A4 or short bond; print at 100% scale and cut along the grey lines).
 
 Each QR code holds a pass number and a signature, for example `ASN26-0007-K3J9XQ2M7P`. The signature is made on the server with
 `PASS_SECRET`, so nobody can create a working code by hand. All gates share one database. A unique index allows only one

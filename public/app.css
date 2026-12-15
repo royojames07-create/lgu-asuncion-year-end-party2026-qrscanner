@@ -212,24 +212,15 @@ label{font-weight:500;font-size:14px;display:block;margin:16px 0 6px;color:var(-
 .foot-row{display:flex;gap:6px 24px;flex-wrap:wrap;justify-content:space-between;padding-block:14px}
 .foot-brand{color:var(--ink);font-weight:500}
 
-/* print: A4 sheet of pass cards */
+/* print: the pass image, 4 per page (fits A4 and short bond / Letter) */
 .print-area{display:none}
 @media print{
-  @page{size:A4;margin:10mm}
+  @page{margin:6mm}
   html,body{background:#fff!important;color:#111}
   body>*:not(.print-area){display:none!important}
-  .print-area{display:grid!important;grid-template-columns:1fr 1fr;gap:6mm}
-  .pp{break-inside:avoid;border:1px solid #9bb;border-radius:4mm;overflow:hidden;background:#fff;color:#0b2230;font-family:Lexend,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .pp-top{background:#00415a;color:#fff;display:flex;align-items:center;gap:3mm;padding:3mm 4mm}
-  .pp-top img{width:13mm;height:13mm;background:#fff;border-radius:50%;padding:.4mm;border:.6mm solid #5bc2f9}
-  .pp-k{font:600 6.5pt Archivo,sans-serif;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#5bc2f9;margin:0}
-  .pp-t{font:900 12pt/1.05 Archivo,sans-serif;font-stretch:125%;text-transform:uppercase;margin:.6mm 0 0}
-  .pp-tag{margin-left:auto;background:#5bc2f9;color:#012433;font:700 7pt Archivo,sans-serif;font-stretch:125%;letter-spacing:.12em;padding:1mm 2.4mm;border-radius:9mm;text-transform:uppercase}
-  .pp-body{display:grid;grid-template-columns:36mm 1fr;gap:4mm;padding:4mm;align-items:center}
-  .pp-body svg{width:36mm;height:36mm}
-  .pp-name{font:700 12.5pt/1.15 Lexend,sans-serif;margin:0}
-  .pp-off{font-size:8.5pt;margin:1mm 0 2mm;color:#33505f}
-  .pp-meta{font-size:7.5pt;line-height:1.4;margin:0}
-  .pp-no{font:700 8.5pt ui-monospace,monospace;margin-top:2mm;color:#0a5272}
-  .pp-foot{background:#5bc2f9;color:#012433;font-size:6.8pt;padding:1.2mm 4mm}
+  .print-area{display:block!important}
+  .pp-page{display:grid;grid-template-columns:repeat(2,82mm);grid-auto-rows:127.55mm;gap:5mm;justify-content:center;align-content:start;break-after:page;break-inside:avoid}
+  .pp-page:last-child{break-after:auto}
+  .pp-card{display:block;width:82mm;height:127.55mm;outline:.25mm solid #b8c4cc;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 }
