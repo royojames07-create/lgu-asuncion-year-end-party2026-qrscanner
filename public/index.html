@@ -228,6 +228,26 @@
   </div>
 </div>
 
+<!-- Edit a guest -->
+<div id="editDlg" class="dlg" hidden>
+  <form class="dlg-box imp form" id="editForm" role="dialog" aria-labelledby="editTitle">
+    <h2 id="editTitle">Edit guest</h2>
+    <p id="editSub" class="muted"></p>
+    <label for="eName">Full name</label>
+    <input id="eName" required maxlength="120">
+    <label for="eOffice">Office or agency</label>
+    <input id="eOffice" maxlength="160">
+    <label for="eCat">Category</label>
+    <select id="eCat"></select>
+    <p id="editWarn" class="edit-warn" hidden></p>
+    <p id="editMsg" class="muted" aria-live="polite"></p>
+    <div class="row imp-btns">
+      <button class="btn primary" id="editSave" type="submit">Save changes</button>
+      <button class="btn ghost" id="editCancel" type="button">Cancel</button>
+    </div>
+  </form>
+</div>
+
 <!-- Print sheet (only visible when printing) -->
 <div id="printArea" class="print-area"></div>
 

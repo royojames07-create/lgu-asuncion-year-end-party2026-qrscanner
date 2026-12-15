@@ -536,7 +536,7 @@ function renderGuests() {
     <td data-l="Name"><b>${esc(g.name)}</b><br><span class="muted">${esc(g.category)}</span></td>
     <td data-l="Office">${esc(g.office || '—')}</td>
     <td data-l="Status">${g.admittedAt ? `<span class="chip admitted">In ${esc(fmtTime(g.admittedAt))}</span> <span class="muted">${esc(g.gate)}</span>` : '<span class="chip">Not yet</span>'}</td>
-    <td data-l="Pass"><button class="mini" data-pass="${esc(g.passId)}" type="button">View pass</button></td></tr>`).join('')
+    <td data-l="Pass"><span class="g-acts"><button class="mini" data-pass="${esc(g.passId)}" type="button">View pass</button><button class="mini" data-edit="${esc(g.passId)}" type="button">Edit</button></span></td></tr>`).join('')
     : `<tr><td colspan="6" class="muted">${S.guests.length ? 'No guest matches that search.' : 'No guests yet. Add the names submitted to the MHRMO to create their gate passes.'}</td></tr>`;
   $('#resetNo').hidden = S.guests.length > 0;
 }
@@ -551,6 +551,45 @@ $('#selAll').addEventListener('change', e => $$('.sel').forEach(c => { c.checked
 $('#gBody').addEventListener('click', e => {
   const b = e.target.closest('[data-pass]');
   if (b) openPass(S.guests.find(g => g.passId === b.dataset.pass));
+  const ed = e.target.closest('[data-edit]');
+  if (ed) openEdit(S.guests.find(g => g.passId === ed.dataset.edit));
+});
+
+// ---------- edit a guest (the QR code stays the same) ----------
+let editing = null;
+function openEdit(g) {
+  if (!g) return;
+  editing = g;
+  const cats = $$('#gCat option').map(o => o.value);
+  if (!cats.includes(g.category)) cats.push(g.category);
+  $('#eCat').innerHTML = cats.map(c => `<option${c === g.category ? ' selected' : ''}>${esc(c)}</option>`).join('');
+  $('#eName').value = g.name; $('#eOffice').value = g.office;
+  $('#editSub').textContent = `Pass no. ${g.passId}. The QR code does not change, so a pass already sent out keeps working. Send or print the pass again so it shows the new details.`;
+  $('#editWarn').hidden = true; $('#editMsg').textContent = ''; $('#editSave').disabled = false;
+  $('#editDlg').hidden = false; $('#eName').focus();
+}
+function editDupCheck() {
+  const key = normName($('#eName').value);
+  const twin = key && S.guests.find(x => x.passId !== editing.passId && normName(x.name) === key);
+  $('#editWarn').hidden = !twin;
+  if (twin) $('#editWarn').textContent = `${twin.name} is already on the list as pass no. ${twin.passId}.`;
+}
+$('#eName').addEventListener('input', editDupCheck);
+$('#editCancel').addEventListener('click', () => { $('#editDlg').hidden = true; });
+$('#editDlg').addEventListener('click', e => { if (e.target.id === 'editDlg') $('#editDlg').hidden = true; });
+$('#editForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = { passId: editing.passId, name: $('#eName').value.trim(), office: $('#eOffice').value.trim(), category: $('#eCat').value };
+  if (!body.name) return;
+  $('#editSave').disabled = true; $('#editMsg').textContent = 'Saving…';
+  try {
+    const d = await api('/api/guests', { method: 'PATCH', body });
+    Object.assign(editing, { name: d.guest.name, office: d.guest.office, category: d.guest.category });
+    $('#editDlg').hidden = true;
+    renderGuests();
+    $('#addMsg').textContent = `Saved pass no. ${editing.passId} (${editing.name}). Use "View pass" to save or print the updated pass.`;
+    refreshLog();
+  } catch (err) { $('#editMsg').textContent = 'Not saved: ' + err.message; $('#editSave').disabled = false; }
 });
 
 async function createGuests(list) {

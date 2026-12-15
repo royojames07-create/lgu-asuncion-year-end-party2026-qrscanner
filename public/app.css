@@ -199,6 +199,10 @@ label{font-weight:500;font-size:14px;display:block;margin:16px 0 6px;color:var(-
 .dlg canvas{width:min(100%,400px);height:auto;border-radius:12px}
 .imp{align-items:stretch;width:min(100%,560px);padding:24px;gap:10px}
 .imp h2{font:800 18px Archivo,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:.06em;color:var(--sky)}
+.imp.form label{margin-top:6px}
+.imp.form .btn{margin-top:0;width:auto}
+.edit-warn{margin:4px 0 0;border:1.5px solid var(--amber);border-radius:12px;padding:10px 12px;background:rgba(245,183,10,.08);color:var(--amber);font-size:14px}
+.g-acts{display:flex;gap:6px;flex-wrap:wrap}
 .imp-first{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;background:var(--deep);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .imp-first dt{color:var(--muted);font-size:14px}.imp-first dd{margin:0;font-weight:600}
 .imp-dup{border:1.5px solid var(--amber);border-radius:12px;padding:12px 14px;background:rgba(245,183,10,.08)}

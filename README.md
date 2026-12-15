@@ -96,7 +96,7 @@ The preview opens at <http://localhost:3000>. Without `DATABASE_URL` it uses a t
 
 ```
 api/scan.js      POST  verify a code and record the scan
-api/guests.js    GET/POST  guest list (admin PIN)
+api/guests.js    GET/POST/PATCH/DELETE  guest list (admin PIN)
 api/log.js       GET   totals and recent scans
 api/session.js   GET   open a gate session (admin PIN optional)
 api/roster.js    GET   offline copy of the list (hashed codes only)

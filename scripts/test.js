@@ -62,5 +62,13 @@ const core = require('../lib/core');
   assert.ok(ro.guests.find(x => x.p === g2.passId).h.length === 24);
   assert.ok(!JSON.stringify(ro).includes(g2.code));
   assert.ok(ro.admitted.includes(g2.passId));
+  // editing a guest keeps the QR code; scans and the log show the corrected name
+  const ed = await core.updateGuest(g2.passId, { name: 'Sync Guest Corrected', office: 'MHRMO', category: 'LGU employee' });
+  assert.equal(ed.code, g2.code); assert.equal(ed.name, 'Sync Guest Corrected');
+  const a4 = await core.scan(g2.code, 'Gate E');
+  assert.equal(a4.status, 'duplicate'); assert.equal(a4.guest.name, 'Sync Guest Corrected');
+  assert.ok((await core.allScans()).filter(x => x.passId === g2.passId).every(x => x.name === 'Sync Guest Corrected' && x.office === 'MHRMO'));
+  assert.equal(await core.updateGuest('9999', { name: 'Nobody' }), null);
+  await assert.rejects(core.updateGuest(g2.passId, { name: '  ' }), e => e.code === 'no_name');
   console.log('all checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
