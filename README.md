@@ -105,3 +105,12 @@ lib/db.js        Neon Postgres access and table setup
 public/          scanner app (HRMO logo, QR and zip libraries are bundled)
 public/sw.js     keeps the app usable offline
 ```
+
+## Install on iPhone or Android
+
+The scanner installs from the browser; no App Store is needed.
+
+- **iPhone / iPad:** open the site in **Safari**, tap **Share**, then **Add to Home Screen**, then **Add**.
+- **Android:** open the site in **Chrome**, tap **⋮**, then **Add to Home screen** (or **Install app**).
+
+It opens full screen from the **YEP Gate Pass** icon, keeps the gate name, and still opens without a signal once it has been opened online.
