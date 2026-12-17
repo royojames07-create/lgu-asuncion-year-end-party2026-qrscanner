@@ -114,3 +114,7 @@ The scanner installs from the browser; no App Store is needed.
 - **Android:** open the site in **Chrome**, tap **⋮**, then **Add to Home screen** (or **Install app**).
 
 It opens full screen from the **YEP Gate Pass** icon, keeps the gate name, and still opens without a signal once it has been opened online.
+
+## Wristbands
+
+**Guests & passes → Wristbands** opens a printable wristband sheet (`/wristband.html`): the standard 254 × 25.4 mm (10 × 1 in) size, 7 per A4 or short bond sheet in landscape, numbered 0001 upwards so you can count how many were given out. Set the first number and how many, then **Print** (landscape, 100% scale, background graphics on). **Download design (.svg)** gives an unnumbered band for a print shop (Tyvek).

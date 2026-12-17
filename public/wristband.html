@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wristbands · LGU Asuncion Year-End Party 2026</title>
+<link rel="icon" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Lexend:wght@300..700&display=swap" rel="stylesheet">
+<style>
+  :root{--ground:#022c3d;--navy:#00415a;--sky:#5bc2f9;--azure:#009cf8;--ink:#e8f4fb;--muted:#9cc0d2;--line:rgba(91,194,249,.22)}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--ground);color:var(--ink);font-family:Lexend,system-ui,sans-serif}
+  .bar{max-width:1100px;margin:0 auto;padding:24px 16px 8px}
+  h1{font:900 22px Archivo,sans-serif;font-stretch:125%;text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+  .k{font:700 12px Archivo,sans-serif;font-stretch:125%;letter-spacing:.14em;text-transform:uppercase;color:var(--sky);margin:0}
+  p{color:var(--muted);line-height:1.5;margin:8px 0}
+  .ctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;margin:16px 0 8px}
+  label{display:grid;gap:6px;font-size:14px;font-weight:500}
+  input[type=number]{width:120px;font:500 16px Lexend,sans-serif;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:#011c27;color:var(--ink)}
+  .chk{display:flex;gap:8px;align-items:center;padding-bottom:10px}
+  button{font:600 15px Lexend,sans-serif;padding:11px 18px;border-radius:12px;border:0;background:var(--sky);color:#012433;cursor:pointer}
+  button.ghost{background:transparent;color:var(--sky);border:1.5px solid var(--line)}
+  .tips{font-size:13.5px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:rgba(0,65,90,.45)}
+  .tips b{color:var(--ink)}
+  .sheets{max-width:1100px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:18px}
+  .sheet{background:#fff;border-radius:6px;padding:4mm 0;display:grid;justify-content:center;gap:2.6mm;overflow-x:auto}
+  .band{display:block;width:254mm;height:25.4mm;max-width:none}
+  .more{text-align:center;color:var(--muted)}
+  @media (max-width:1000px){.sheet{justify-content:start;padding:4mm}}
+  @media print{
+    @page{size:landscape;margin:7mm 0}
+    html,body{background:#fff}
+    .bar,.more{display:none!important}
+    .sheets{padding:0;max-width:none;display:block}
+    .sheet{border-radius:0;padding:0;gap:2.6mm;break-after:page;overflow:visible}
+    .sheet:last-child{break-after:auto}
+    .band{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+  body.single .bar,body.single .more{display:none}
+  body.single .sheets{padding:0;margin:0;display:block}
+  body.single .sheet{padding:0;border-radius:0;gap:0;break-after:page}
+</style>
+</head>
+<body>
+<div class="bar">
+  <p class="k">Municipality of Asuncion</p>
+  <h1>Year-End Party 2026 wristbands</h1>
+  <p>Give one to each guest after their gate pass is scanned. 7 bands fit on one A4 or short bond (Letter) sheet in landscape.</p>
+  <div class="ctl">
+    <label>First number <input type="number" id="from" min="1" value="1"></label>
+    <label>How many <input type="number" id="count" min="1" max="2000" value="735"></label>
+    <label class="chk"><input type="checkbox" id="numbered" checked> Number each band</label>
+    <button id="print" type="button">Print</button>
+    <button id="svg" class="ghost" type="button">Download design (.svg)</button>
+  </div>
+  <p class="tips">Print in <b>landscape</b> at <b>100% scale</b> with <b>Background graphics</b> on. Cut along the edges of each band.
+    The white end is the tab: put double-sided tape (or a staple) there and close the band over it, with the numbered end on top.
+    Thick paper or sticker paper holds up best. For a print shop, send the .svg; it is the standard 10 × 1 in (254 × 25.4 mm) Tyvek size.</p>
+</div>
+<div class="sheets" id="sheets"></div>
+<p class="more" id="more"></p>
+
+<script>
+// Wristband: 254 × 25.4 mm, drawn in units of 0.1 mm (viewBox 2540 × 254).
+// 0–300: tab (hidden under the other end when worn). 300–2540: the visible band.
+const W = 2540, H = 254, TAB = 300;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function rnd(seed) { let x = seed; return () => (x = (x * 16807) % 2147483647) / 2147483647; }
+const stars = (() => {
+  const r = rnd(26), out = [];
+  for (let i = 0; i < 46; i++) {
+    const x = TAB + 40 + r() * (W - TAB - 80), y = 18 + r() * (H - 36), s = 2 + r() * 4.5;
+    // keep the reading area clear
+    if (x > 560 && x < 2150 && y > 40 && y < 214) continue;
+    if (x > 2210 && x < 2470 && y > 60 && y < 225) continue;
+    out.push(`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${s.toFixed(1)}" fill="${['#5bc2f9', '#009cf8', '#ffffff'][i % 3]}" opacity="${(.25 + r() * .4).toFixed(2)}"/>`);
+  }
+  return out.join('');
+})();
+
+function orbit(cx, cy, R, color, op = 1) {
+  const nodes = [0, 1, 2, 3].map(k => { const t = k * Math.PI / 2; return `<circle cx="${(cx + R * Math.cos(t)).toFixed(1)}" cy="${(cy + R * Math.sin(t)).toFixed(1)}" r="7" fill="${color}"/>`; }).join('');
+  return `<g opacity="${op}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${color}" stroke-opacity=".4" stroke-width="2.4"/>
+    <circle cx="${cx}" cy="${cy}" r="${(R * .77).toFixed(1)}" fill="none" stroke="${color}" stroke-opacity=".65" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>${nodes}</g>`;
+}
+
+function band(no) {
+  const num = no == null ? '' : String(no).padStart(4, '0');
+  return `<svg class="band" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="254mm" height="25.4mm" role="img" aria-label="Wristband${num ? ' no. ' + num : ''}">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#00415a"/><stop offset="1" stop-color="#022c3d"/></linearGradient>
+    <pattern id="hatch" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="#ffffff"/><line x1="0" y1="0" x2="0" y2="16" stroke="#d5e3ea" stroke-width="5"/></pattern>
+  </defs>
+  <!-- tab -->
+  <rect x="0" y="0" width="${TAB}" height="${H}" fill="url(#hatch)"/>
+  <text x="${TAB / 2}" y="118" text-anchor="middle" font-family="Archivo" font-stretch="125%" font-weight="800" font-size="26" letter-spacing="3" fill="#7d97a5">TAPE HERE</text>
+  <text x="${TAB / 2}" y="152" text-anchor="middle" font-family="Lexend" font-size="17" fill="#93aab6">close the band over this end</text>
+  <line x1="${TAB}" y1="0" x2="${TAB}" y2="${H}" stroke="#9fb5c1" stroke-width="2" stroke-dasharray="8 8"/>
+  <!-- band -->
+  <rect x="${TAB}" y="0" width="${W - TAB}" height="${H}" fill="url(#bg)"/>
+  ${stars}
+  <rect x="${TAB}" y="0" width="${W - TAB}" height="9" fill="#5bc2f9"/>
+  <rect x="${TAB}" y="${H - 9}" width="${W - TAB}" height="9" fill="#5bc2f9"/>
+  <!-- orbit seal with the year -->
+  ${orbit(452, 127, 88, '#5bc2f9')}
+  <text x="452" y="146" text-anchor="middle" font-family="Archivo" font-stretch="125%" font-weight="900" font-size="58" fill="#ffffff">26</text>
+  <!-- title -->
+  <text x="600" y="92" font-family="Archivo" font-stretch="125%" font-weight="700" font-size="25" letter-spacing="5" fill="#5bc2f9">MUNICIPALITY OF ASUNCION</text>
+  <text x="597" y="172" font-family="Archivo" font-stretch="125%" font-weight="900" font-size="70" fill="#ffffff">YEAR-END PARTY 2026</text>
+  <!-- admitted pill -->
+  <rect x="1730" y="62" width="290" height="70" rx="35" fill="#5bc2f9"/>
+  <text x="1875" y="109" text-anchor="middle" font-family="Archivo" font-stretch="125%" font-weight="900" font-size="32" letter-spacing="4" fill="#012433">ADMITTED</text>
+  <text x="1875" y="180" text-anchor="middle" font-family="Lexend" font-weight="600" font-size="24" fill="#cfe9f8">Fri · 18 Dec 2026</text>
+  <!-- dress-code colours -->
+  <rect x="2068" y="40" width="12" height="174" rx="6" fill="#1f8a5b"/>
+  <rect x="2088" y="40" width="12" height="174" rx="6" fill="#8c2a3c"/>
+  <rect x="2108" y="40" width="12" height="174" rx="6" fill="#1d3f8f"/>
+  <!-- number end (sits on top when worn) -->
+  ${num ? `<text x="2340" y="102" text-anchor="middle" font-family="Archivo" font-stretch="125%" font-weight="700" font-size="22" letter-spacing="4" fill="#5bc2f9">BAND NO.</text>
+  <text x="2340" y="170" text-anchor="middle" font-family="Archivo" font-stretch="100%" font-weight="900" font-size="64" fill="#ffffff" letter-spacing="2">${num}</text>`
+  : `<text x="2340" y="116" text-anchor="middle" font-family="Archivo" font-stretch="125%" font-weight="800" font-size="24" letter-spacing="3" fill="#5bc2f9">ONE ENTRY</text>
+  <text x="2340" y="152" text-anchor="middle" font-family="Lexend" font-size="20" fill="#cfe9f8">Non-transferable</text>`}
+  ${num ? `<text x="2340" y="212" text-anchor="middle" font-family="Lexend" font-size="17" fill="#9cc0d2">Non-transferable</text>` : ''}
+  ${orbit(2490, 127, 120, '#5bc2f9', .35)}
+</svg>`;
+}
+
+const PER = 7, SHOW = 6; // bands per sheet; sheets shown on screen (all are printed)
+function settings() {
+  const q = new URLSearchParams(location.search);
+  return {
+    from: Math.max(1, parseInt($('from').value, 10) || 1),
+    count: Math.min(2000, Math.max(1, parseInt($('count').value, 10) || 1)),
+    numbered: $('numbered').checked,
+    single: q.has('single')
+  };
+}
+function $(id) { return document.getElementById(id); }
+function render(all) {
+  const s = settings();
+  const nos = Array.from({ length: s.count }, (_, i) => s.numbered ? s.from + i : null);
+  if (s.single) { $('sheets').innerHTML = nos.map(n => `<div class="sheet">${band(n)}</div>`).join(''); return; }
+  const sheets = [];
+  for (let i = 0; i < nos.length; i += PER) sheets.push(nos.slice(i, i + PER));
+  const shown = all ? sheets : sheets.slice(0, SHOW);
+  $('sheets').innerHTML = shown.map(sh => `<div class="sheet">${sh.map(band).join('')}</div>`).join('');
+  $('more').textContent = all || sheets.length <= SHOW ? '' : `Showing ${SHOW} of ${sheets.length} sheets. All ${sheets.length} are printed.`;
+}
+['from', 'count', 'numbered'].forEach(id => $(id).addEventListener('input', () => render(false)));
+$('print').addEventListener('click', async () => { render(true); try { await document.fonts.ready; } catch {} window.print(); });
+window.addEventListener('afterprint', () => render(false));
+$('svg').addEventListener('click', () => {
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + band(null).replace('class="band" ', '')], { type: 'image/svg+xml' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'YEP2026-wristband-254x25mm.svg'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.has('single')) {
+    document.body.classList.add('single');
+    const st = document.createElement('style');
+    st.textContent = '@page{size:254mm 25.4mm;margin:0}@media print{.sheet{display:block}.band{display:block}}html,body{margin:0}';
+    document.head.appendChild(st);
+  }
+  if (q.get('count')) $('count').value = q.get('count');
+  if (q.get('from')) $('from').value = q.get('from');
+  if (q.get('numbered') === '0') $('numbered').checked = false;
+  render(false);
+})();
+</script>
+</body>
+</html>
